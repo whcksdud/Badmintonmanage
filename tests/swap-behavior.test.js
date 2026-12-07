@@ -23,29 +23,12 @@ test('관리 메뉴는 외부 클릭·Escape·탭 전환으로 닫히고 경기 
     assert.equal(vm.runInContext('serializeState()', app), before);
 });
 
-test('상단 코트 추가 메뉴는 관리 메뉴·외부 클릭·Escape·탭 전환으로 닫힌다', () => {
+test('화면 탭은 코트 추가와 선수 등록 버튼을 전환한다', () => {
     const app = createRuntime([], []);
-    const menu = app.document.getElementById('courtAddMenu');
-    menu.hidden = true;
     const before = vm.runInContext('serializeState()', app);
-    let focused = false;
-    app.document.getElementById('courtAddButton').focus = () => {focused = true;};
-    vm.runInContext('toggleCourtAddMenu()', app);
-    assert.equal(menu.hidden, false);
-    vm.runInContext('handleHeaderActionsKey({key:"Escape"})', app);
-    assert.equal(menu.hidden, true);
-    assert.equal(focused, true);
-    vm.runInContext('toggleCourtAddMenu(); toggleHeaderActions()', app);
-    assert.equal(menu.hidden, true);
-    vm.runInContext('toggleCourtAddMenu()', app);
-    assert.equal(vm.runInContext('headerActionsOpen', app), false);
-    vm.runInContext('handleHeaderActionsOutside({target:{closest:()=>null}})', app);
-    assert.equal(menu.hidden, true);
-    vm.runInContext('toggleCourtAddMenu(); setMobileView("waiting")', app);
-    assert.equal(menu.hidden, true);
+    vm.runInContext('setMobileView("waiting"); toggleRosterSearch(true)', app);
     assert.equal(app.document.getElementById('courtHeaderActions').hidden, true);
     assert.equal(app.document.getElementById('waitingHeaderActions').hidden, false);
-    vm.runInContext('toggleRosterSearch(true)', app);
     assert.equal(app.document.getElementById('rosterSearchHeader').hidden, false);
     vm.runInContext('handleRosterSearchKey({key:"Escape"}); setMobileView("courts")', app);
     assert.equal(app.document.getElementById('rosterSearchHeader').hidden, true);
@@ -53,8 +36,9 @@ test('상단 코트 추가 메뉴는 관리 메뉴·외부 클릭·Escape·탭 �
     assert.equal(app.document.getElementById('waitingHeaderActions').hidden, true);
     assert.equal(vm.runInContext('serializeState()', app), before);
 });
+
 if (html.includes('>F조</option>') || appSource.includes('const tiers = ["F조"') || !['pTier','memberTier'].every(field => html.includes(`id="${field}-1" value="1" checked`))) throw new Error('F조가 제거되지 않았거나 E조가 기본 급수로 설정되지 않았습니다.');
-if (!serviceWorker.includes('app-v215') || !serviceWorker.includes('runtime-v215') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
+if (!serviceWorker.includes('app-v236') || !serviceWorker.includes('runtime-v236') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
 
 function createPlayers() {
     return Array.from({ length: 13 }, (_, index) => ({
@@ -231,7 +215,8 @@ function assertInRuntime(context, assertion, message) {
     if (selectedRosterHtml.includes('>선택됨</span>') || selectedRosterHtml.includes('roster-selected-indicator')) throw new Error('선수 선택은 글자나 체크 아이콘 없이 카드 배경으로만 표시해야 합니다.');
     if (selectedRosterHtml.includes('roster-action-icon') || selectedRosterHtml.includes('roster-action-sheet') || selectedRosterHtml.includes('openPModal(13)')) throw new Error('이전 카드 내부 관리 버튼 로직이 남아 있습니다.');
     if (rosterActionSheet.hidden !== false || !rosterActionSheetHtml.includes('roster-sheet-action-buttons')) throw new Error('독립된 선수 관리 하단 시트가 열리지 않았습니다.');
-    if (rosterActionSheetHtml.includes('roster-sheet-heading') || rosterActionSheetHtml.includes('roster-matching-summary') || rosterActionSheetHtml.includes('roster-sheet-close') || rosterActionSheetHtml.includes('매칭 기준') || (rosterActionSheetHtml.match(/<button\b/g) || []).length !== 4) throw new Error('선수 관리 영역에는 중복 정보 없이 휴식·콕 냄·수정·취소 버튼만 표시해야 합니다.');
+    assert.match(rosterActionSheetHtml, /id="rosterSheetName"[^>]*>선수13<\/h2>/);
+    if (rosterActionSheetHtml.includes('roster-matching-summary') || rosterActionSheetHtml.includes('roster-sheet-close') || rosterActionSheetHtml.includes('매칭 기준') || (rosterActionSheetHtml.match(/<button\b/g) || []).length !== 4) throw new Error('선수 이름과 휴식·콕 냄·수정·취소 버튼을 표시해야 합니다.');
     if (!rosterActionSheetHtml.includes('onclick="closeRosterActionSheet(true)"') || !rosterActionSheetHtml.includes('>취소</span>')) throw new Error('선수 선택을 해제하는 취소 버튼이 필요합니다.');
     if (!rosterActionSheetHtml.includes('roster-action-icon-rest') || !rosterActionSheetHtml.includes('roster-action-icon-shuttle') || !rosterActionSheetHtml.includes('roster-action-icon-edit') || !rosterActionSheetHtml.includes('>휴식</span>') || !rosterActionSheetHtml.includes('>콕 냄</span>') || !rosterActionSheetHtml.includes('openPModal(13)')) throw new Error('하단 시트의 휴식·콕·수정 동작이 누락되었습니다.');
     if (!styles.includes('.roster-action-sheet[hidden] { display: none; }') || html.indexOf('id="rosterActionSheet"') > html.indexOf('id="courtArea"')) throw new Error('선수 관리 영역은 대기실 안에 있어야 합니다.');
@@ -287,8 +272,6 @@ function assertInRuntime(context, assertion, message) {
     if (!headerHtml.includes('코트 1') || !headerHtml.includes('경기 중') || !headerHtml.includes('timer-1')) throw new Error('진행 상태와 경과 시간이 코트 제목 줄에 표시되지 않았습니다.');
     if (gameSectionHtml.includes('경기 중') || gameSectionHtml.includes('timer-1')) throw new Error('진행 상태 줄이 경기 영역의 공간을 계속 차지하고 있습니다.');
     assert.ok(!headerHtml.includes('<select'), '경기 유형 선택은 코트 제목 줄에서 제거해야 합니다.');
-    vm.runInContext('setType(1, "X")', context);
-    assertInRuntime(context, 'courts.find(court => court.id === 1).type === "X"', '진행 중인 코트의 경기 유형 변경에 실패했습니다.');
 
     vm.runInContext('completeGame(1)', context);
     assertInRuntime(context, 'players.find(player => player.id === 1).status === "reserved"', '기존 경기 종료 후 예약 상태로 전환되지 않았습니다.');

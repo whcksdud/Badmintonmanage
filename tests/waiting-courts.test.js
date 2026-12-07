@@ -21,20 +21,51 @@ function runtime(players=[], courts=[court(1)], saved=null) {
     return {context,storage,elements,run:code=>vm.runInContext(code,context),json:code=>JSON.parse(vm.runInContext(`JSON.stringify(${code})`,context)),set:(id,value)=>{context.document.getElementById(id).value=String(value);}};
 }
 
-test('대기 코트 추가는 기존 일반 코트와 번호를 유지하며 같은 시각 연속 추가도 구분한다',()=>{
-    const app=runtime([], [court(1),court(2)]);
-    app.run('addCourt(); addCourt()');
-    assert.equal(app.run('courts.length'),4);
-    assert.equal(app.run('courts.filter(c=>!isWaitingCourt(c)).length'),2);
-    assert.equal(app.run('new Set(courts.map(c=>c.id)).size'),4);
-    assert.deepEqual(app.json('courts.map(c=>courtTitle(c.id))'),['코트 1','코트 2','대기 코트 1','대기 코트 2']);
-    assert.equal(app.run('courts.slice(2).every(c=>isWaitingCourt(c)&&!c.active.length&&!c.next.length&&c.startTime===null)'),true);
-    assert.match(html,/id="addCourtButton"[^>]*>[\s\S]*?대기 코트 추가<\/button>/);
-    const reloaded=runtime([],[],app.storage);
-    assert.equal(reloaded.run('courts[2].isWaiting'),true);
+test('자동 편성은 성공 시에만 팀을 만들고 한 번의 되돌리기로 편성을 취소한다', () => {
+    const app = runtime(roster(8), [court(1), court(2)]);
+    const before = app.run('serializeState()');
+    app.set('stagingMatchType', 'X');
+    app.run('matchStagingCourt()');
+    assert.equal(app.run('serializeState()'), before);
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /편성된 다음 경기가 없습니다/);
+
+    app.set('stagingMatchType', 'M');
+    app.run('matchStagingCourt(); matchStagingCourt()');
+    assert.deepEqual(app.json('courts.map(c=>courtTitle(c.id))'), ['코트 1','코트 2','대기 코트 1','대기 코트 2']);
+    assert.equal(app.run('new Set(courts.map(c => c.id)).size'), 4);
+    assert.equal(app.run('courts.slice(2).every(c => c.next.length === 4 && !c.active.length && c.startTime === null)'), true);
+    assert.doesNotMatch(html, /대기 코트 추가/);
+
+    const reloaded = runtime([], [], app.storage);
     reloaded.run('undoLastAction(); executeConfirm()');
-    assert.equal(reloaded.run('courts.length'),3);
+    assert.equal(reloaded.run('courts.length'), 3);
+    assert.equal(reloaded.run('players.filter(p => p.status === "waiting").length'), 4);
 });
+
+for(const [mode, compose] of [
+    ['자동', 'matchStagingCourt()'],
+    ['수동', 'openManualMatch(); players.filter(p => p.status === "waiting").forEach(p => toggleManualSelect(p.id)); confirmManualMatch()']
+]) {
+    test(`첫 대기 팀을 배정한 뒤 ${mode} 편성하면 남은 팀 뒤에 새 팀을 붙인다`, () => {
+        const app = runtime(roster(12), [court(1), court(2)]);
+        const queue = 'getCourtsInDisplayOrder().filter(c => isWaitingCourt(c) && c.next.length).map(c => c.id)';
+        app.run('matchStagingCourt(); matchStagingCourt()');
+        const [first, second] = app.json(queue);
+        assert.equal(app.run(`setCourtDisplayOrder([2, 1, ${first}, ${second}])`), true);
+        const secondPlayers = app.json(`courts.find(c => c.id === ${second}).next.map(p => p.id)`);
+        app.run(`openTransferNext(${first})`);
+        app.set('transferCourtSelect', 1);
+        app.run('confirmTransferNext()');
+        assert.deepEqual(app.json(queue), [second]);
+
+        app.run(compose);
+        assert.deepEqual(app.json(queue), [second, first]);
+        assert.deepEqual(app.json(`courts.find(c => c.id === ${second}).next.map(p => p.id)`), secondPlayers);
+        const cards = [...app.elements.get('stagingCourtList').innerHTML.matchAll(/data-court-id="(\d+)"/g)];
+        assert.deepEqual(cards.map(([, id]) => Number(id)), [second, first]);
+        assert.deepEqual(runtime([], [], app.storage).json(queue), [second, first]);
+    });
+}
 
 test('코트 표시 순서는 저장·백업·되돌리기를 지원하고 번호와 경기 배정을 보존한다', () => {
     const list = roster(12);
@@ -52,7 +83,8 @@ test('코트 표시 순서는 저장·백업·되돌리기를 지원하고 번�
     app.run('render()');
     const titles = [...app.elements.get('courtGrid').innerHTML.matchAll(/<span class="court-title">([^<]+)<\/span>/g)]
         .map(([, title]) => title);
-    assert.deepEqual(titles, ['대기 코트 1', '코트 2', '코트 1']);
+    assert.deepEqual(titles, ['코트 2', '코트 1']);
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /<span class="court-title">대기 코트 1<\/span>/);
     assert.deepEqual(app.json('courts.map(({displayOrder, ...court}) => court)'), before.courts);
     assert.deepEqual(app.json('players'), before.players);
     assert.deepEqual(app.json('history'), before.history);
@@ -81,7 +113,7 @@ test('코트 순서 변경은 잘못된 목록이나 저장 실패 시 기존 �
 
     app.context.localStorage.setItem = (key, value) => app.storage.set(key, value);
     assert.equal(app.run('setCourtDisplayOrder([3, 1, 2])'), true);
-    app.run('delCourt(1); executeConfirm(); addCourt(false)');
+    app.run('delCourt(1); executeConfirm(); addCourt()');
     assert.deepEqual(app.json('getCourtsInDisplayOrder().map(c => c.id)'), [3, 2, 10000000]);
 });
 
@@ -156,7 +188,6 @@ test('대기 코트 추가·배정 저장 실패와 삭제는 원래 선수·코
     const before=app.run('serializeState()');
     app.context.localStorage.setItem=()=>{throw new Error('QuotaExceededError');};
     app.run('addCourt()'); assert.equal(app.run('serializeState()'),before);
-    app.run('addCourt(false)'); assert.equal(app.run('serializeState()'),before);
     app.run('openTransferNext(2); confirmTransferNext()'); assert.equal(app.run('serializeState()'),before);
     app.context.localStorage.setItem=(key,value)=>app.storage.set(key,value);
     app.run('delCourt(2); executeConfirm()');
@@ -179,23 +210,33 @@ test('백업은 대기 코트 구분을 유지하고 경기·타이머가 있는
 test('대기 코트는 편성·배정만 표시하고 경기 시작·종료·타이머를 제공하지 않는다',()=>{
     const list=roster(4);list.forEach(p=>p.status='reserved');
     const app=runtime(list,[court(1,{isWaiting:true,next:list})]);
-    const view=app.elements.get('courtGrid').innerHTML;
+    const view=app.elements.get('stagingCourtList').innerHTML;
     assert.ok(view.includes('대기 코트 1')&&view.includes('코트 배정')&&view.includes('편성 취소'));
+    assert.doesNotMatch(view, /class="court-delete"/);
+    assert.match(view, /onclick="delCourt\(1\)"[^>]*>편성 취소<\/button>/);
     assert.ok(!view.includes('endGame(')&&!view.includes('id="timer-'));
     assert.ok(app.run('renderRosterSummary(players[0])').includes('대기 코트 1 편성'));
 });
 
-test('일반 코트 추가 버튼은 대기 코트와 번호를 따로 매기고 재접속·되돌리기를 지원한다',()=>{
-    const app=runtime();
-    app.run('addCourt(); addCourt(false); addCourt()');
-    assert.deepEqual(app.json('courts.map(c=>courtTitle(c.id))'),['코트 1','대기 코트 1','코트 2','대기 코트 2']);
-    assert.equal(app.run('courts[2].isWaiting'),false);
-    assert.ok(app.elements.get('courtGrid').innerHTML.includes('코트 2 자율 자동 매칭'));
-    assert.match(html,/id="addRegularCourtButton"[^>]*onclick="[^"]*addCourt\(false\)[^"]*"[^>]*>[\s\S]*?일반 코트 추가<\/button>/);
-    const reloaded=runtime([],[],app.storage);
-    assert.equal(reloaded.run('courts[2].isWaiting'),false);
-    reloaded.run('undoLastAction(); executeConfirm()');
-    assert.deepEqual(reloaded.json('courts.map(c=>courtTitle(c.id))'),['코트 1','대기 코트 1','코트 2']);
+test('수동 편성은 취소하거나 저장에 실패하면 빈 코트를 만들지 않고, 성공하면 기존 빈 자리를 재사용한다', () => {
+    const app = runtime(roster(8), [court(1), court(2, {isWaiting:true})]);
+    const before = app.run('serializeState()');
+    app.run('openManualMatch(); [1,2,3].forEach(toggleManualSelect); closeManualModal()');
+    assert.equal(app.run('serializeState()'), before);
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /편성된 다음 경기가 없습니다/);
+
+    app.context.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    app.run('openManualMatch(); [1,2,3,4].forEach(toggleManualSelect); confirmManualMatch()');
+    assert.equal(app.run('serializeState()'), before);
+    app.context.localStorage.setItem = (key, value) => app.storage.set(key, value);
+
+    app.run('openManualMatch(); [1,2,3,4].forEach(toggleManualSelect); confirmManualMatch(); addCourt()');
+    assert.deepEqual(app.json('courts.map(c => courtTitle(c.id))'), ['코트 1', '대기 코트 1', '코트 2']);
+    assert.equal(app.run('courts[1].next.length'), 4);
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /코트 배정/);
+    assert.match(html, /id="courtAddButton"[^>]*onclick="[^"]*addCourt\(\)[^"]*"/);
+    app.run('cancelNext(2)');
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /편성된 다음 경기가 없습니다/);
 });
 
 test('대기 코트에서 빈 일반 코트로 입장하면 한 번의 저장으로 경기와 타이머를 시작하고 되돌릴 수 있다',()=>{
@@ -233,4 +274,22 @@ test('배정 창을 연 뒤 대상이 경기 중으로 바뀌면 현재 경기�
     assert.deepEqual(app.json('courts[0].active.map(p=>p.id)'),[1,2,3,4]);
     assert.deepEqual(app.json('courts[0].next.map(p=>p.id)'),[5,6,7,8]);
     assert.equal(app.run('courts[0].startTime'),5000);
+});
+
+test('대기 코트에서 편성한 혼복 팀은 재접속과 다음 경기 승계 후에도 혼복 팀 변경 규칙을 유지한다', () => {
+    const list = roster(8);
+    list.slice(0, 4).forEach(p => p.status = 'playing');
+    list.slice(4).forEach((p, index) => {
+        p.status = 'reserved';
+        p.gender = index % 2 === 0 ? 'M' : 'F';
+    });
+    const app = runtime(list, [court(1, {active:list.slice(0, 4), startTime:1000}), court(2, {isWaiting:true, type:'X', next:list.slice(4)})]);
+    app.run('openTransferNext(2); confirmTransferNext()');
+    const reloaded = runtime([], [], app.storage);
+    reloaded.run('openSwap(1, "next", 0)');
+    assert.doesNotMatch(reloaded.elements.get('swapList').innerHTML, /changeCourtTeam\(3, 8\)/);
+    reloaded.run('completeGame(1); openSwap(1, "active", 0); changeCourtTeam(3, 8)');
+    assert.deepEqual(reloaded.json('courts[0].active.map(p => p.id)'), [5, 6, 7, 8]);
+    reloaded.run('openSwap(1, "active", 0); changeCourtTeam(2, 7)');
+    assert.deepEqual(reloaded.json('courts[0].active.map(p => p.id)'), [7, 6, 5, 8]);
 });

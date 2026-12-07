@@ -1,10 +1,12 @@
 // Shared dialogs, roster/court rendering, and responsive navigation.
 
-let openReserveTypeCourtId = null;
 let headerActionsOpen = false;
+let courtDetailId = null;
+let confirmTrigger = null;
+let stagingReturnFocus = null;
+const reserveTypeNames = {A:'자율', M:'남복', F:'여복', X:'혼복'};
 
 function closeHeaderActions(restoreFocus = false) {
-    closeCourtAddMenu();
     const wasOpen = headerActionsOpen;
     headerActionsOpen = false;
     document.getElementById('headerActionMenu').classList.remove('is-open');
@@ -13,7 +15,6 @@ function closeHeaderActions(restoreFocus = false) {
 }
 
 function toggleHeaderActions() {
-    closeCourtAddMenu();
     headerActionsOpen = !headerActionsOpen;
     document.getElementById('headerActionMenu').classList.toggle('is-open', headerActionsOpen);
     document.getElementById('headerMenuButton').setAttribute('aria-expanded', String(headerActionsOpen));
@@ -21,70 +22,54 @@ function toggleHeaderActions() {
 
 function handleHeaderActionsOutside(event) {
     if(headerActionsOpen && !event.target.closest?.('.header-actions')) closeHeaderActions();
-    if(!event.target.closest?.('.court-add')) closeCourtAddMenu();
 }
 
 function handleHeaderActionsKey(event) {
-    if(event.key === 'Escape') closeCourtAddMenu(true);
     if(event.key === 'Escape' && headerActionsOpen) closeHeaderActions(true);
 }
 
-function closeCourtAddMenu(restoreFocus = false) {
-    const menu = document.getElementById('courtAddMenu');
-    const wasOpen = !menu.hidden;
-    menu.hidden = true;
-    document.getElementById('courtAddButton').setAttribute('aria-expanded', 'false');
-    if(wasOpen && restoreFocus) document.getElementById('courtAddButton').focus({preventScroll:true});
-}
-
-function toggleCourtAddMenu() {
-    const menu = document.getElementById('courtAddMenu');
-    const opening = menu.hidden;
-    closeHeaderActions();
-    menu.hidden = !opening;
-    document.getElementById('courtAddButton').setAttribute('aria-expanded', String(opening));
-    if(opening) document.getElementById('addRegularCourtButton').focus({preventScroll:true});
-}
-
 function closeReserveTypeMenu(restoreFocus = false) {
-    if(openReserveTypeCourtId === null) return;
-    const menu = document.getElementById(`reserve-type-menu-${openReserveTypeCourtId}`);
-    const trigger = document.getElementById(`reserve-type-${openReserveTypeCourtId}`);
-    const wasOpen = menu && !menu.hidden;
-    if(menu) menu.hidden = true;
-    trigger?.setAttribute('aria-expanded', 'false');
-    openReserveTypeCourtId = null;
-    if(restoreFocus && wasOpen) trigger?.focus({preventScroll:true});
+    const menu = document.getElementById('reserve-type-menu');
+    if(menu.hidden !== false) return;
+    menu.hidden = true;
+    const trigger = document.getElementById('reserve-type-trigger');
+    trigger.setAttribute('aria-expanded', 'false');
+    if(restoreFocus) trigger.focus({preventScroll:true});
 }
 
-function toggleReserveTypeMenu(cId) {
-    const court = courts.find(c => c.id === cId);
-    const menu = document.getElementById(`reserve-type-menu-${cId}`);
-    if(!court || court.next.length || !menu) return false;
-    const opening = openReserveTypeCourtId !== cId;
-    closeReserveTypeMenu();
-    if(!opening) return false;
-    openReserveTypeCourtId = cId;
+function toggleReserveTypeMenu() {
+    const menu = document.getElementById('reserve-type-menu');
+    if(menu.hidden === false) return closeReserveTypeMenu(true);
     menu.hidden = false;
-    document.getElementById(`reserve-type-${cId}`).setAttribute('aria-expanded', 'true');
-    document.getElementById(`reserve-type-${cId}-${court.type}`)?.focus({preventScroll:true});
-    return true;
+    document.getElementById('reserve-type-trigger').setAttribute('aria-expanded', 'true');
+    document.getElementById(`reserve-type-${getStagingMatchType()}`).focus();
 }
 
-function handleReserveTypeKey(event, cId) {
+function selectReserveType(type) {
+    if(!Object.hasOwn(reserveTypeNames, type)) return;
+    document.getElementById('stagingMatchType').value = type;
+    document.getElementById('reserve-type-label').textContent = reserveTypeNames[type];
+    document.getElementById('reserve-type-trigger').setAttribute('aria-label', `편성 경기 유형 · ${reserveTypeNames[type]}`);
+    Object.keys(reserveTypeNames).forEach(option => {
+        document.getElementById(`reserve-type-${option}`).setAttribute('aria-pressed', String(option === type));
+    });
+    closeReserveTypeMenu(true);
+}
+
+function handleReserveTypeKey(event) {
     if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
-    if(openReserveTypeCourtId !== cId) {
+    if(document.getElementById('reserve-type-menu').hidden) {
         if(event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            toggleReserveTypeMenu(cId);
+            toggleReserveTypeMenu();
         }
         return;
     }
     event.preventDefault();
-    const options = ['A','M','F','X'];
-    const current = options.findIndex(type => document.activeElement?.id === `reserve-type-${cId}-${type}`);
+    const options = Object.keys(reserveTypeNames);
+    const current = options.findIndex(type => document.activeElement?.id === `reserve-type-${type}`);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? 3 : (Math.max(0,current) + (event.key === 'ArrowDown' ? 1 : 3)) % 4;
-    document.getElementById(`reserve-type-${cId}-${options[next]}`)?.focus({preventScroll:true});
+    document.getElementById(`reserve-type-${options[next]}`).focus();
 }
 
 function handleReserveTypeOutside(event) {
@@ -123,7 +108,10 @@ function setMobileView(view) {
     document.getElementById('courtHeaderActions').hidden = showWaitingRoom;
     document.getElementById('waitingHeaderActions').hidden = !showWaitingRoom;
 
-    if (!showWaitingRoom && selectedRosterPlayerId !== null) closeRosterActionSheet();
+    if (!showWaitingRoom) {
+        if(selectedRosterPlayerId !== null) closeRosterActionSheet();
+        fitCourtGrid();
+    } else setStagingPanelOpen(false, false);
 
     if (showWaitingRoom && waitingRoomCollapsed) {
         waitingRoomCollapsed = false;
@@ -142,9 +130,11 @@ function handleWorkspaceTabKey(event) {
 }
 
 function showConfirmModal(msg, callback) {
+    confirmTrigger = document.activeElement;
     document.getElementById('confirmMsg').innerText = msg;
     onConfirmAction = callback;
     document.getElementById('confirmModal').style.display = 'flex';
+    document.getElementById('confirmCancelButton')?.focus({preventScroll:true});
 }
 
 function executeConfirm() {
@@ -152,12 +142,22 @@ function executeConfirm() {
         onConfirmAction();
         onConfirmAction = null;
     }
-    closeConfirmModal();
+    closeConfirmModal(false);
 }
 
-function closeConfirmModal() {
+function closeConfirmModal(restoreFocus = true) {
     document.getElementById('confirmModal').style.display = 'none';
     onConfirmAction = null;
+    if(restoreFocus && confirmTrigger?.isConnected) confirmTrigger.focus({preventScroll:true});
+    confirmTrigger = null;
+}
+
+function handleConfirmModalKey(event) {
+    if(event.key === 'Escape') {
+        event.stopPropagation();
+        closeConfirmModal();
+    }
+    trapDialogTab(event);
 }
 
 function updateUndoButton() {
@@ -265,6 +265,7 @@ function renderRosterActionSheet() {
     const canToggleRest = player.status === 'waiting' || player.status === 'resting';
     const shuttleActionLabel = player.shuttlecock ? '콕 냄 표시 취소' : '콕 냄 표시';
     sheet.innerHTML = `
+        <h2 id="rosterSheetName" class="roster-sheet-name" title="${safePlayerName}">${safePlayerName}</h2>
         <div class="roster-sheet-action-buttons" role="group" aria-label="${safePlayerName} 선수 관리 동작">
             ${canToggleRest ? `<button type="button" class="roster-action ${player.status === 'resting' ? 'resume' : 'rest'}" onclick="toggleRestStatus(${player.id})" title="${player.status === 'resting' ? '대기로 복귀' : '휴식'}">${renderRosterActionIcon(player.status === 'resting' ? 'resume' : 'rest')}<span>${player.status === 'resting' ? '복귀' : '휴식'}</span></button>` : ''}
             <button type="button" class="roster-action shuttle ${player.shuttlecock ? 'active' : ''}" onclick="toggleShuttlecock(${player.id})" aria-pressed="${player.shuttlecock}" aria-label="${shuttleActionLabel}">${renderRosterActionIcon(player.shuttlecock ? 'cancel' : 'shuttle')}<span>${player.shuttlecock ? '콕 취소' : '콕 냄'}</span></button>
@@ -359,6 +360,78 @@ function renderRoster() {
     renderRosterActionSheet();
 }
 
+function usesStagingSheet() {
+    return window.matchMedia('(width < 1000px)').matches;
+}
+
+function setStagingPanelOpen(open, restoreFocus = true) {
+    const panel = document.getElementById('stagingPanel');
+    const toggle = document.getElementById('stagingToggle');
+    const showSheet = open && usesStagingSheet();
+    panel.classList.toggle('is-open', showSheet);
+    toggle.setAttribute('aria-expanded', String(showSheet));
+    document.getElementById('stagingBackdrop').hidden = !showSheet;
+
+    const pageHeader = document.querySelector?.('.header');
+    if(pageHeader) pageHeader.inert = showSheet;
+    document.getElementById('courtBoard').inert = showSheet;
+    toggle.inert = showSheet;
+    if(showSheet) {
+        const trigger = document.activeElement;
+        if(!panel.contains(trigger)) stagingReturnFocus = trigger?.matches('button') ? trigger : toggle;
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'true');
+        document.getElementById('stagingClose').focus({preventScroll:true});
+    } else {
+        panel.removeAttribute?.('role');
+        panel.removeAttribute?.('aria-modal');
+        closeReserveTypeMenu();
+        if(restoreFocus && stagingReturnFocus) {
+            const trigger = stagingReturnFocus.isConnected ? stagingReturnFocus : toggle;
+            trigger.focus({preventScroll:true});
+        }
+        stagingReturnFocus = null;
+    }
+}
+
+function handleStagingPanelKey(event) {
+    if(!usesStagingSheet()) return;
+    if(event.key === 'Escape') {
+        event.stopPropagation();
+        if(document.getElementById('reserve-type-menu').hidden === false) closeReserveTypeMenu(true);
+        else setStagingPanelOpen(false);
+        return;
+    }
+    trapDialogTab(event);
+}
+
+function focusStagingPanel() {
+    if(courtDetailId !== null) closeCourtDetail(false);
+    if(usesStagingSheet()) setStagingPanelOpen(true);
+    else document.getElementById('stagingTitle').focus();
+}
+
+function fitCourtGrid() {
+    const height = document.getElementById('courtBoard').clientHeight;
+    if(!height) return;
+    const grid = document.getElementById('courtGrid');
+    const rows = Math.max(1, Math.ceil(grid.childElementCount / 3));
+    const styles = getComputedStyle(grid);
+    const gap = parseFloat(styles.rowGap);
+    const availableHeight = height - gap * (rows - 1);
+    const columnWidth = (grid.clientWidth - 2 * parseFloat(styles.columnGap)) / 3;
+    const summary = columnWidth < 222 || availableHeight / rows < parseFloat(styles.getPropertyValue('--court-compact-height'));
+    const legend = document.getElementById('courtSummaryLegend');
+    legend.hidden = !summary;
+    const rowHeight = Math.max(0, Math.floor((availableHeight - legend.offsetHeight) / rows));
+    grid.style.setProperty('--court-row-height', `${rowHeight}px`);
+    grid.classList.toggle('fill-court-rows', rows === 2);
+    grid.classList.toggle('compact-courts', rowHeight < parseFloat(styles.getPropertyValue('--court-full-height')));
+    grid.classList.toggle('summary-courts', summary);
+    grid.classList.toggle('short-courts', rowHeight < 188);
+    grid.classList.toggle('minimal-courts', rowHeight < 125);
+}
+
 function render() {
     cancelCourtHold();
     clearCourtOrderSelection();
@@ -367,105 +440,179 @@ function render() {
     document.getElementById('storageError').innerText = storageError;
     document.getElementById('storageError').hidden = !storageError;
     updateUndoButton();
-    document.getElementById('mobileCourtCount').innerText = courts.length;
+    const orderedCourts = getCourtsInDisplayOrder();
+    const stagingCourts = orderedCourts.filter(court => isWaitingCourt(court) && court.next.length);
+    const regularCourts = orderedCourts.filter(court => !isWaitingCourt(court));
+    document.getElementById('mobileCourtCount').innerText = regularCourts.length;
     document.getElementById('mobileRosterCount').innerText = players.length;
     renderRoster();
 
-    const cg = document.getElementById('courtGrid'); cg.innerHTML = '';
-    getCourtsInDisplayOrder().forEach(c => {
-        if(isWaitingCourt(c)) {
-            cg.innerHTML += renderWaitingCourt(c);
-            return;
-        }
-        const title = courtTitle(c.id);
-        const hasActive = c.active.length > 0;
-        const hasNext = c.next.length > 0;
-        const actionLocked = isCourtActionLocked(c.id);
-        const blockers = c.next.filter(player => isPlayerPlayingOutsideCourt(player.id, c.id));
-        const stateLabel = hasActive ? '경기 중' : !hasNext ? '비어 있음' : blockers.length ? '다른 코트 종료 대기' : '시작 가능';
-        const stateColor = hasActive ? '#2563eb' : blockers.length ? '#d97706' : hasNext ? '#16a34a' : '#94a3b8';
-
-        let activeHTML = hasActive ? renderMatchTeams(c, 'active') : `<div class="empty-state"><span class="empty-state-content">${renderUIIcon('shuttle')}<span>${hasNext ? '예약 선수 입장 대기' : '선수를 배정해 주세요'}</span></span></div>`;
-
-        let nextHTML = '';
-        if(hasNext) {
-            nextHTML = `${renderMatchTeams(c, 'next', 'next-chip')}
-                        ${blockers.length ? `<p class="court-wait-note">${blockers.map(player => `${escapeHTML(player.name)} (${getPlayingCourtLabel(player.id)})`).join(', ')} 경기 종료 후 시작할 수 있습니다.</p>` : ''}
-                        <div style="display:flex; gap:6px; margin-top:8px;">
-                            <button class="btn btn-outline" style="flex:1; font-size:0.8rem;" onclick="openTransferNext(${c.id})">코트 변경</button>
-                            <button class="btn btn-outline" style="flex:1; font-size:0.8rem;" onclick="cancelNext(${c.id})">예약 취소</button>
-                        </div>`;
-        } else {
-             nextHTML = renderReservationControls(c, hasActive ? '다음 예약' : '자동 매칭');
-        }
-
-        let mainBtnHTML = '';
-        if (hasActive) {
-            mainBtnHTML = `<button class="btn btn-danger" style="width:100%" onclick="endGame(${c.id})" ${actionLocked ? 'disabled' : ''}>경기 종료${hasNext ? blockers.length ? ' · 다음 경기 대기' : ' · 다음 경기 시작' : ''}</button>`;
-        } else if (hasNext) {
-            mainBtnHTML = `<button class="btn btn-primary" style="width:100%" onclick="endGame(${c.id})" ${blockers.length || actionLocked ? 'disabled' : ''}>${blockers.length ? '다른 코트 종료 대기' : '경기 시작 · 선수 입장'}</button>`;
-        }
-
-        cg.innerHTML += `
-        <div class="court-card" data-court-id="${c.id}">
-            <div class="cc-header">
-                <div class="court-heading">
-                    <span class="court-title">${title}</span>
-                    <span class="court-live-state">${stateLabel} <span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
-                    <span id="timer-${c.id}" class="timer-badge" style="display:${hasActive && c.startTime ? 'inline-flex' : 'none'}">${hasActive && c.startTime ? formatElapsedTime(c.startTime) : '00:00'}</span>
-                </div>
-                <div class="cc-actions">
-                    ${renderCourtOrderHandle(c.id, title)}
-                    <button type="button" class="court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제">${renderUIIcon('trash')}</button>
-                </div>
-            </div>
-            <div class="game-section">
-                ${activeHTML}
-            </div>
-            <div class="next-section">
-                <div class="section-label">다음 대기 <span class="status-dot" style="background:${hasNext?'#f59e0b':'#cbd5e1'}" aria-hidden="true"></span></div>
-                ${nextHTML}
-            </div>
-            ${mainBtnHTML ? `<div class="btn-group">${mainBtnHTML}</div>` : ''}
-        </div>`;
+    const readyCount = stagingCourts.length;
+    ['stagingReadyCount', 'stagingSheetCount'].forEach(id => {
+        const label = document.getElementById(id);
+        label.hidden = readyCount === 0;
+        label.innerText = `편성 ${readyCount}팀`;
     });
+    document.getElementById('stagingCourtList').innerHTML = stagingCourts.length
+        ? stagingCourts.map(renderWaitingCourt).join('')
+        : '<p class="staging-empty">편성된 다음 경기가 없습니다.</p>';
+
+    document.getElementById('courtGrid').innerHTML = regularCourts.length
+        ? regularCourts.map(court => `<div class="court-slot" data-court-id="${court.id}">${renderRegularCourt(court)}</div>`).join('')
+        : '<div class="court-board-empty"><p>경기를 진행할 코트를 추가하세요.</p><button type="button" class="btn btn-primary" onclick="addCourt()">일반 코트 추가</button></div>';
+    fitCourtGrid();
+    if(courtDetailId !== null) renderCourtDetail();
 }
 
-function renderReservationControls(court, actionLabel) {
-    const title = courtTitle(court.id);
-    const typeNames = {A:'자율', M:'남복', F:'여복', X:'혼복'};
-    const typeOptions = Object.entries(typeNames).map(([type,name]) => `<button id="reserve-type-${court.id}-${type}" type="button" class="btn reserve-type-option" aria-pressed="${court.type === type}" onclick="setType(${court.id}, '${type}')"><span>${name}</span>${renderUIIcon('checkmark')}</button>`).join('');
-    return `<div class="reservation-actions">
-        <div class="reserve-split" onkeydown="handleReserveTypeKey(event, ${court.id})">
-            <div class="reserve-split-control">
-                <button type="button" class="btn btn-reserve reserve-match" onclick="matchCourt(${court.id})" aria-label="${title} ${typeNames[court.type]} ${actionLabel}">${actionLabel}</button>
-                <button id="reserve-type-${court.id}" type="button" class="btn reserve-type-trigger" onclick="toggleReserveTypeMenu(${court.id})" aria-label="${title} 예약 경기 유형 · ${typeNames[court.type]}" aria-expanded="false" aria-controls="reserve-type-menu-${court.id}"><span>${typeNames[court.type]}</span>${renderUIIcon('chevron-right')}</button>
+function renderRegularCourt(c, detail = false) {
+    const title = courtTitle(c.id);
+    const prefix = detail ? 'detail-' : '';
+    const hasActive = c.active.length > 0;
+    const hasNext = c.next.length > 0;
+    const actionLocked = isCourtActionLocked(c.id);
+    const blockers = c.next.filter(player => isPlayerPlayingOutsideCourt(player.id, c.id));
+    const stateLabel = hasActive ? '경기 중' : !hasNext ? '비어 있음' : blockers.length ? '다른 코트 종료 대기' : '시작 가능';
+    const stateColor = hasActive ? '#2563eb' : blockers.length ? '#d97706' : hasNext ? '#16a34a' : '#94a3b8';
+    const waitNote = blockers.length
+        ? `${blockers.map(player => `${escapeHTML(player.name)} (${getPlayingCourtLabel(player.id)})`).join(', ')} 경기 종료 후 시작할 수 있습니다.`
+        : '';
+
+    const activeHTML = hasActive ? renderMatchTeams(c, 'active') : `<div class="empty-state"><span class="empty-state-content">${renderUIIcon('shuttle')}<span>${hasNext ? '예약 선수 입장 대기' : '선수를 배정해 주세요'}</span></span></div>`;
+
+    const nextHTML = hasNext ? renderMatchTeams(c, 'next', 'next-chip') : '';
+
+    let mainBtnHTML = '';
+    if (hasActive) {
+        mainBtnHTML = `<button class="btn btn-danger" style="width:100%" onclick="endGame(${c.id})" ${actionLocked ? 'disabled' : ''}>경기 종료${hasNext ? blockers.length ? ' · 다음 경기 대기' : ' · 다음 경기 시작' : ''}</button>`;
+    } else if (hasNext) {
+        mainBtnHTML = `<button class="btn btn-primary" style="width:100%" onclick="endGame(${c.id})" ${blockers.length || actionLocked ? 'disabled' : ''}>${blockers.length ? '다른 코트 종료 대기' : '경기 시작 · 선수 입장'}</button>`;
+    }
+
+    return `
+    <div id="${prefix}court-card-${c.id}" class="court-card" data-court-id="${c.id}">
+        ${detail ? '' : renderCourtSummary(c, title, stateLabel, stateColor)}
+        <div class="cc-header">
+            <div class="court-heading">
+                <span class="court-title">${title}</span>
+                <span class="court-live-state">${stateLabel} <span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
+                <span id="${prefix}timer-${c.id}" class="timer-badge" style="display:${hasActive && c.startTime ? 'inline-flex' : 'none'}">${hasActive && c.startTime ? formatElapsedTime(c.startTime) : '00:00'}</span>
             </div>
-            <div id="reserve-type-menu-${court.id}" class="reserve-type-menu" role="group" aria-label="${title} 예약 경기 유형" hidden>${typeOptions}</div>
+            <div class="cc-actions">
+                ${detail ? '' : renderCourtOrderHandle(c.id, title)}
+                <button type="button" class="court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제">${renderUIIcon('trash')}</button>
+            </div>
         </div>
-        <button class="btn btn-outline" style="flex:1" onclick="openManualMatch(${court.id})">수동</button>
+        <div class="game-section"${waitNote ? ` title="${waitNote}"` : ''}>
+            ${activeHTML}
+            ${waitNote ? `<p class="court-wait-note"><span aria-hidden="true">다른 코트 경기 종료 후 시작</span><span class="sr-only">${waitNote}</span></p>` : ''}
+        </div>
+        <div class="next-section">
+            <div class="next-heading">
+                <span class="section-label">다음 대기${hasNext ? '<span class="status-dot" aria-hidden="true"></span>' : ''}</span>
+                ${hasNext ? `<div class="next-actions">
+                    <button id="${prefix}transfer-next-${c.id}" type="button" class="next-icon-button" onclick="openTransferNext(${c.id})" aria-label="${title} 코트 변경" title="코트 변경">${renderUIIcon('swap')}</button>
+                    <button type="button" class="next-icon-button next-cancel" onclick="confirmCancelNext(${c.id})" aria-label="${title} 예약 취소" title="예약 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('cancel')}</button>
+                </div>` : `<button id="${prefix}staging-link-${c.id}" type="button" class="btn-text staging-link" onclick="focusStagingPanel()" aria-controls="stagingPanel">대기 코트에서 편성${renderUIIcon('chevron-right')}</button>`}
+            </div>
+            ${nextHTML}
+        </div>
+        ${mainBtnHTML || !detail ? `<div class="btn-group">${mainBtnHTML}</div>` : ''}
     </div>`;
+}
+
+function renderCourtSummaryTeams(match) {
+    const team = (players, label) => `<span class="court-summary-team">
+        <span class="court-summary-team-label">${label}팀</span>
+        ${players.map(player => {
+            const name = escapeHTML(player.name);
+            const gender = player.gender === 'M' ? '남' : '여';
+            return `<span class="court-summary-player ${getGenderCardClass(player.gender)}" title="${name} · ${gender}성">
+                <span class="court-summary-player-name">${name}</span>
+                <span class="court-summary-gender-label" aria-hidden="true">${gender}</span>
+                ${renderGenderAccessibility(player.gender)}
+            </span>`;
+        }).join('')}
+    </span>`;
+    return `<span class="court-summary-roster">${team(match.slice(0, 2), 'A')}${match.length > 2 ? team(match.slice(2), 'B') : ''}</span>`;
+}
+
+function renderCourtSummary(court, title, stateLabel, stateColor) {
+    const running = court.active.length && court.startTime;
+    const descriptions = [`summary-state-${court.id}`];
+    if(court.active.length) descriptions.push(`summary-active-${court.id}`);
+    if(court.next.length) descriptions.push(`summary-next-${court.id}`);
+    return `<button id="court-summary-${court.id}" type="button" class="court-summary-button"
+        aria-label="${title} 상세" aria-describedby="${descriptions.join(' ')}" aria-haspopup="dialog" aria-controls="courtDetailModal"
+        onclick="openCourtDetail(${court.id})" onkeydown="handleCourtOrderKey(event, ${court.id})">
+        <span class="court-summary-heading"><strong>${title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
+        <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
+        ${court.active.length ? `<span id="summary-active-${court.id}" class="court-summary-players">${renderCourtSummaryTeams(court.active)}</span>` : ''}
+        ${court.next.length ? `<span id="summary-next-${court.id}" class="court-summary-players court-summary-next"><strong>다음 대기</strong>${renderCourtSummaryTeams(court.next)}</span>` : ''}
+    </button>`;
+}
+
+function openCourtDetail(id) {
+    courtDetailId = id;
+    if(!renderCourtDetail()) return;
+    document.getElementById('courtDetailModal').style.display = 'flex';
+    document.getElementById('courtDetailClose').focus();
+}
+
+function renderCourtDetail() {
+    const court = courts.find(candidate => candidate.id === courtDetailId && !isWaitingCourt(candidate));
+    if(!court) {
+        closeCourtDetail(false);
+        return false;
+    }
+    document.getElementById('courtDetailBody').innerHTML = renderRegularCourt(court, true);
+    return true;
+}
+
+function closeCourtDetail(restoreFocus = true) {
+    const id = courtDetailId;
+    courtDetailId = null;
+    document.getElementById('courtDetailModal').style.display = 'none';
+    document.getElementById('courtDetailBody').innerHTML = '';
+    if(restoreFocus && id !== null) document.getElementById(`court-summary-${id}`)?.focus();
+}
+
+function handleCourtDetailKey(event) {
+    if(event.key === 'Escape') closeCourtDetail();
+    trapDialogTab(event);
+}
+
+function trapDialogTab(event) {
+    if(event.key !== 'Tab') return;
+    const buttons = [...event.currentTarget.querySelectorAll('button:not(:disabled)')];
+    const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
+    if(event.target !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+}
+
+function getCourtActionControl(id) {
+    if(courtDetailId !== null) {
+        const control = document.getElementById(`detail-${id}`);
+        if(control) return control;
+    }
+    return document.getElementById(id);
 }
 
 function renderWaitingCourt(court) {
     const title = courtTitle(court.id);
-    const hasPlayers = court.next.length > 0;
     return `<div class="court-card staging-court-card" data-court-id="${court.id}">
         <div class="cc-header">
             <div class="court-heading"><span class="court-title">${title}</span></div>
-            <div class="cc-actions">
-                ${renderCourtOrderHandle(court.id, title)}
-                <button type="button" class="court-delete" onclick="delCourt(${court.id})" aria-label="${title} 삭제" title="대기 코트 삭제">${renderUIIcon('trash')}</button>
-            </div>
+            ${renderCourtOrderHandle(court.id, title)}
         </div>
         <div class="game-section">
-            ${hasPlayers ? renderMatchTeams(court, 'next', 'next-chip') : `<div class="empty-state"><span class="empty-state-content">${renderUIIcon('users')}<span>다른 코트에 들어갈 선수 4명을 편성하세요</span></span></div>`}
+            ${renderMatchTeams(court, 'next', 'next-chip')}
         </div>
         <div class="next-section">
-            ${hasPlayers ? `<div class="reservation-actions">
-                <button type="button" class="btn btn-primary" style="flex:1" onclick="openTransferNext(${court.id})">코트 배정</button>
-                <button type="button" class="btn btn-outline" style="flex:1" onclick="cancelNext(${court.id})">편성 취소</button>
-            </div>` : renderReservationControls(court, '자동 편성')}
+            <div class="reservation-actions">
+                <button id="transfer-next-${court.id}" type="button" class="btn btn-primary" onclick="openTransferNext(${court.id})">코트 배정</button>
+                <button type="button" class="btn btn-outline" onclick="delCourt(${court.id})" aria-haspopup="dialog" aria-controls="confirmModal">편성 취소</button>
+            </div>
         </div>
     </div>`;
 }

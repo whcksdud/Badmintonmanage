@@ -23,6 +23,7 @@ let editPId = null;
 let swapTarget = null;
 let manualTargetCId = null;
 let manualTargetArea = null;
+let manualStagingType = null;
 let manualSelected = new Set();
 const courtActionLocks = new Map();
 const collapsedStatuses = new Set();
@@ -63,15 +64,12 @@ setInterval(() => {
         if(manualEl) manualEl.innerText = formatWaitingTime(player);
     });
     courts.forEach(c => {
-        const el = document.getElementById(`timer-${c.id}`);
-        if(c.active.length > 0 && c.startTime) {
-            if(el) {
-                el.innerText = formatElapsedTime(c.startTime);
-                el.style.display = 'flex';
-            }
-        } else {
-            if(el) el.style.display = 'none';
-        }
+        if(!c.active.length || !c.startTime) return;
+        const elapsed = formatElapsedTime(c.startTime);
+        [`timer-${c.id}`, `summary-timer-${c.id}`, `detail-timer-${c.id}`].forEach(id => {
+            const timer = document.getElementById(id);
+            if(timer) timer.innerText = elapsed;
+        });
     });
 }, 1000);
 
@@ -81,7 +79,14 @@ document.addEventListener('focusin', handleReserveTypeOutside);
 document.addEventListener('keydown', handleReserveTypeEscape);
 document.addEventListener('click', handleHeaderActionsOutside);
 document.addEventListener('keydown', handleHeaderActionsKey);
-window.addEventListener('resize', () => closeHeaderActions());
+window.addEventListener('resize', () => {
+    closeHeaderActions();
+    if(!usesStagingSheet() && stagingReturnFocus) setStagingPanelOpen(false, false);
+    fitCourtGrid();
+});
+if(typeof ResizeObserver === 'function') {
+    new ResizeObserver(fitCourtGrid).observe(document.getElementById('courtBoard'));
+}
 
 render();
 updateInstallButton();

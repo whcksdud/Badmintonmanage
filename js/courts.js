@@ -34,17 +34,23 @@ function courtTitle(courtId) {
 }
 
 function delCourt(id) {
-    showConfirmModal("이 코트를 삭제하시겠습니까?\n(배정된 선수들은 대기실로 이동합니다)", () => {
-        const c = courts.find(x => x.id === id);
-        if (c) {
-            const label = courtLabel(id);
-            const affectedPlayerIds = [...c.active, ...c.next].map(p => p.id);
-            courts = courts.filter(x => x.id !== id);
-            syncPlayerAssignmentStatuses(affectedPlayerIds, 'waiting');
-            if(!saveAction(`${label} 삭제`)) return;
-            render();
-            showToast("코트가 삭제되었습니다.");
-        }
+    const court = courts.find(candidate => candidate.id === id);
+    if(!court) return;
+    const waiting = isWaitingCourt(court);
+    const message = waiting
+        ? `${courtLabel(id)} 편성을 취소하시겠습니까?`
+        : '이 코트를 삭제하시겠습니까?\n(배정된 선수들은 대기실로 이동합니다)';
+    showConfirmModal(message, () => {
+        const current = courts.find(candidate => candidate.id === id);
+        if(!current) return;
+        const label = courtLabel(id);
+        const affectedPlayerIds = [...current.active, ...current.next].map(player => player.id);
+        courts = courts.filter(candidate => candidate.id !== id);
+        syncPlayerAssignmentStatuses(affectedPlayerIds, 'waiting');
+        if(!saveAction(`${label} ${waiting ? '편성 취소' : '삭제'}`)) return;
+        render();
+        if(waiting) document.getElementById('stagingAutoMatch')?.focus({preventScroll:true});
+        showToast(waiting ? '편성을 취소했습니다.' : '코트가 삭제되었습니다.');
     });
 }
 
@@ -143,11 +149,11 @@ function completeGame(cId) {
     }
 
     if(court.next.length > 0 && successionBlockers.length === 0) {
-        court.active = [...court.next];
-        court.next = [];
+        setCourtMatch(court, 'active', court.next, getCourtMatchType(court, 'next'));
+        setCourtMatch(court, 'next', []);
         court.startTime = Date.now();
     } else {
-        court.active = [];
+        setCourtMatch(court, 'active', []);
         court.startTime = null;
     }
     syncPlayerAssignmentStatuses(affectedPlayerIds, 'waiting');
@@ -161,14 +167,32 @@ function completeGame(cId) {
     }
 }
 
+function confirmCancelNext(cId) {
+    const court = courts.find(candidate => candidate.id === cId);
+    if(!court?.next.length) return;
+    showConfirmModal(`${courtLabel(cId)}의 다음 경기 예약을 취소하시겠습니까?`, () => cancelNext(cId));
+}
+
 function cancelNext(cId) {
     const court = courts.find(c => c.id === cId);
-    if(!court) return;
+    if(!court?.next.length) return;
     const affectedPlayerIds = court.next.map(p => p.id);
-    court.next = [];
+    setCourtMatch(court, 'next', []);
     syncPlayerAssignmentStatuses(affectedPlayerIds, 'waiting');
     if(!saveAction(`${courtLabel(cId)} 다음 예약 취소`)) return;
     render();
+    getCourtActionControl(isWaitingCourt(court) ? 'stagingAutoMatch' : `staging-link-${cId}`)?.focus({preventScroll:true});
+    showToast(isWaitingCourt(court) ? '편성을 취소했습니다.' : '예약을 취소했습니다.');
+}
+
+function getCourtMatchType(court, area) {
+    return court[`${area}Type`] ?? court.type;
+}
+
+function setCourtMatch(court, area, match, type = court.type) {
+    court[area] = match;
+    if(match.length && type !== court.type) court[`${area}Type`] = type;
+    else delete court[`${area}Type`];
 }
 
 function renderTransferPlayers(match) {
@@ -198,10 +222,13 @@ function openTransferNext(cId) {
     </label>`).join('');
     updateTransferNextPreview();
     document.getElementById('transferModal').style.display = 'flex';
+    document.getElementById(`transfer-court-${targets[0].id}`)?.focus();
 }
 
 function getTransferTargets(source) {
-    return courts.filter(court => court.id !== source.id && (!isWaitingCourt(source) || !isWaitingCourt(court)));
+    const targets = getCourtsInDisplayOrder().filter(court => court.id !== source.id);
+    const regularTargets = targets.filter(court => !isWaitingCourt(court));
+    return isWaitingCourt(source) ? regularTargets : [...regularTargets, ...targets.filter(isWaitingCourt)];
 }
 
 function canEnterFromWaitingCourt(source, target) {
@@ -224,7 +251,9 @@ function updateTransferNextPreview() {
 
 function closeTransferModal() {
     document.getElementById('transferModal').style.display = 'none';
+    const sourceId = transferSourceCourtId;
     transferSourceCourtId = null;
+    if(sourceId !== null) getCourtActionControl(`transfer-next-${sourceId}`)?.focus({preventScroll:true});
 }
 
 function confirmTransferNext() {
@@ -233,21 +262,25 @@ function confirmTransferNext() {
     if(!source || !target || !getTransferTargets(source).some(c => c.id === target.id) || source.next.length === 0) return closeTransferModal();
     const swap = target.next.length > 0;
     const enterNow = canEnterFromWaitingCourt(source, target);
+    const incoming = source.next;
+    const incomingType = getCourtMatchType(source, 'next');
+    setCourtMatch(source, 'next', target.next, getCourtMatchType(target, 'next'));
     if(enterNow) {
-        const incoming = source.next;
-        source.next = target.next;
-        target.next = [];
-        target.active = incoming;
+        setCourtMatch(target, 'next', []);
+        setCourtMatch(target, 'active', incoming, incomingType);
         target.startTime = Date.now();
         syncPlayerAssignmentStatuses([...incoming, ...source.next].map(player => player.id));
     } else {
-        [source.next, target.next] = [target.next, source.next];
+        setCourtMatch(target, 'next', incoming, incomingType);
     }
     const action = isWaitingCourt(source)
         ? `${courtLabel(source.id)} → ${courtLabel(target.id)} ${enterNow ? '경기 입장' : '대기 입장'}${swap ? ' · 예약 맞바꾸기' : ''}`
         : `${courtLabel(source.id)} ${swap ? '↔' : '→'} ${courtLabel(target.id)} 예약 코트 변경`;
     if(!saveAction(action)) return;
-    closeTransferModal(); render();
+    render(); closeTransferModal();
+    if(!source.next.length) {
+        getCourtActionControl(isWaitingCourt(source) ? 'stagingAutoMatch' : `staging-link-${source.id}`)?.focus({preventScroll:true});
+    }
     if(isWaitingCourt(source)) {
         showToast(`${courtLabel(target.id)}에 ${enterNow ? '입장하여 경기를 시작했습니다.' : '대기 입장했습니다.'}${swap ? ' 기존 예약은 대기 코트로 이동했습니다.' : ''}`);
     } else {
@@ -278,23 +311,16 @@ function syncPlayerAssignmentStatuses(playerIds, fallbackStatus = null) {
     [...new Set(playerIds)].forEach(playerId => syncPlayerAssignmentStatus(playerId, fallbackStatus));
 }
 
-function setType(id, val) {
-    const court = courts.find(c => c.id === id);
-    if(!court || !['A','M','F','X'].includes(val)) return false;
-    court.type = val;
-    if(!saveAction(`${courtLabel(id)} 경기 유형 변경`)) return false;
-    render();
-    document.getElementById(`reserve-type-${id}`)?.focus({preventScroll:true});
-    return true;
+function createCourt(type = 'A', isWaiting = false) {
+    const id = Math.max(Date.now(), ...courts.map(court => court.id + 1));
+    return {id, type, isWaiting, active:[], next:[], startTime:null};
 }
 
-function addCourt(waiting = true) {
-    const id = Math.max(Date.now(), ...courts.map(court => court.id + 1));
-    const court = {id, type:'A', isWaiting:waiting, active:[], next:[], startTime:null};
+function addCourt() {
+    const court = createCourt();
     courts.push(court);
-    if(!saveAction(`${courtLabel(id)} 추가`)) return;
+    if(!saveAction(`${courtLabel(court.id)} 추가`)) return;
     render();
-    if(window.matchMedia('(max-width: 600px), (max-height: 500px) and (max-width: 950px)').matches) setMobileView('courts');
 }
 
 function openSwap(cId, area, idx) {
@@ -303,6 +329,9 @@ function openSwap(cId, area, idx) {
 
     swapTarget = {cId, area, idx, playerId:court[area][idx].id};
     renderSwapList();
+    if(isWaitingCourt(court) && usesStagingSheet()) {
+        document.getElementById('swapCloseButton').focus({preventScroll:true});
+    }
 }
 
 function renderSwapList() {
@@ -318,7 +347,7 @@ function renderSwapList() {
         list.innerHTML = '<h4 class="picker-section-label">팀 변경 · 상대 팀 선수와 자리 바꾸기</h4>';
         match.forEach((player, index) => {
             if(Math.floor(index / 2) === Math.floor(swapTarget.idx / 2)) return;
-            if(court.type === 'X' && player.gender !== selected.gender) return;
+            if(getCourtMatchType(court, swapTarget.area) === 'X' && player.gender !== selected.gender) return;
             const status = isPlayerInCourtArea(player.id, 'active') ? 'playing' : player.status;
             list.innerHTML += `<button type="button" class="player-chip waiting-chip roster-chip manual-chip swap-chip gender-card ${getGenderCardClass(player.gender)} roster-status-${status} team-change-choice" onclick="changeCourtTeam(${index}, ${player.id})" aria-label="${escapeHTML(selected.name)}와 ${escapeHTML(player.name)} 자리 바꾸기">
                 ${renderRosterSummary(player, 'swap-', status)}
@@ -359,7 +388,7 @@ function changeCourtTeam(otherIndex, expectedPlayerId) {
     if(!match || match.length !== 4 || !Number.isInteger(otherIndex) || otherIndex < 0 || otherIndex > 3 ||
         !match[idx] || match[idx].id !== playerId || match[otherIndex].id !== expectedPlayerId ||
         Math.floor(idx / 2) === Math.floor(otherIndex / 2) ||
-        (court.type === 'X' && match[idx].gender !== match[otherIndex].gender)) return closeSwapModal();
+        (getCourtMatchType(court, area) === 'X' && match[idx].gender !== match[otherIndex].gender)) return closeSwapModal();
     [match[idx], match[otherIndex]] = [match[otherIndex], match[idx]];
     if(!saveAction(`${courtLabel(cId)} ${area === 'next' ? '다음 대기' : '현재 경기'} 팀 변경`)) return;
     closeSwapModal(); render(); showToast('팀 구성을 변경했습니다.');
@@ -386,5 +415,8 @@ function doSwap(pId) {
 
 function closeSwapModal() {
     document.getElementById('swapModal').style.display='none';
+    if(swapTarget && usesStagingSheet() && isWaitingCourt(courts.find(court => court.id === swapTarget.cId))) {
+        document.getElementById('stagingAutoMatch').focus({preventScroll:true});
+    }
     swapTarget = null;
 }

@@ -1,11 +1,15 @@
 // LocalStorage persistence, migration, undo, and JSON backup/restore.
 
+function createInitialCourts() {
+    return [{id:1, type:'A', active:[], next:[], startTime:null}];
+}
+
 function readInitialState() {
     try {
         const saved = localStorage.getItem(STATE_KEY);
         const envelope = saved ? JSON.parse(saved) : { current: {
             players: JSON.parse(localStorage.getItem('bm_p_v13')) || [],
-            courts: JSON.parse(localStorage.getItem('bm_c_v13')) || [{id:1, type:'A', active:[], next:[], startTime:null}],
+            courts: JSON.parse(localStorage.getItem('bm_c_v13')) || createInitialCourts(),
             history: JSON.parse(localStorage.getItem('bm_h_v13')) || []
         }, previous: null };
         const state = envelope.current;
@@ -92,7 +96,7 @@ function saveAction(label) { return save(true, false, label); }
 
 function resetAll() {
     showConfirmModal("저장된 회원과 현재 선수·코트·기록을 모두 초기화하시겠습니까?\n최근 작업 되돌리기로 한 단계 복원할 수 있습니다.", () => {
-        players = []; courts = [{id:1, type:'A', active:[], next:[], startTime:null}]; history = [];
+        players = []; courts = createInitialCourts(); history = [];
         members = [];
         if(!saveAction('전체 데이터 초기화')) return;
         closeSettings(); render(); showToast('전체 데이터를 초기화했습니다. 최근 작업 되돌리기로 복원할 수 있습니다.');
@@ -104,8 +108,8 @@ function startNewMeeting() {
     showConfirmModal(message, () => {
         // 코트 상태 비우기
         courts.forEach(c => {
-            c.active = [];
-            c.next = [];
+            setCourtMatch(c, 'active', []);
+            setCourtMatch(c, 'next', []);
             c.startTime = null;
         });
 
@@ -177,6 +181,8 @@ function validateImportData(data, allowLegacyAssignments = false) {
         courtIds.add(c.id);
         ['active','next'].forEach(area => {
             if(!Array.isArray(c[area]) || (allowLegacyAssignments ? c[area].length > 4 : ![0,4].includes(c[area].length))) fail();
+            const type = c[`${area}Type`];
+            if(type !== undefined && (!c[area].length || !['A','M','F','X'].includes(type))) fail();
             c[area].forEach(p => {
                 if(!p || !ids.has(p.id) || assignments[area].has(p.id)) fail();
                 assignments[area].add(p.id);

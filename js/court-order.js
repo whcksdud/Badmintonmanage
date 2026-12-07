@@ -2,13 +2,21 @@
 
 const courtHoldDelay = 380;
 const courtHoldSlop = 9;
-const courtCardSelector = '#courtGrid > .court-card';
+const courtCardSelector = '#courtGrid > .court-slot, #stagingCourtList > .court-card';
 let courtHold = null;
 let suppressCourtClick = false;
 let selectedCourtOrderHandle = null;
 
+function getCourtOrderGroup(id, order = getCourtsInDisplayOrder()) {
+    const court = order.find(candidate => candidate.id === id);
+    if(!court) return [];
+    return isWaitingCourt(court)
+        ? order.filter(candidate => isWaitingCourt(candidate) && candidate.next.length)
+        : order.filter(candidate => !isWaitingCourt(candidate));
+}
+
 function renderCourtOrderHandle(id, title) {
-    if(courts.length < 2) return '';
+    if(getCourtOrderGroup(id, courts).length < 2) return '';
     return `<button id="court-order-${id}" class="court-order-handle" type="button"
         aria-label="${title} 순서 이동" aria-pressed="false" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
         title="길게 눌러 끌어서 이동" onclick="selectCourtOrderPosition(${id})"
@@ -16,21 +24,28 @@ function renderCourtOrderHandle(id, title) {
 }
 
 function moveCourtToPosition(id, targetId, restoreFocus = false) {
-    const ids = getCourtsInDisplayOrder().map(court => court.id);
+    const order = getCourtsInDisplayOrder();
+    const group = getCourtOrderGroup(id, order);
+    const ids = group.map(court => court.id);
     const from = ids.indexOf(id);
     const to = ids.indexOf(targetId);
     if(from < 0 || to < 0 || from === to) return;
 
     ids.splice(from, 1);
     ids.splice(to, 0, id);
-    const saved = setCourtDisplayOrder(ids);
+    const groupIds = new Set(ids);
+    let groupIndex = 0;
+    const saved = setCourtDisplayOrder(order.map(court => groupIds.has(court.id) ? ids[groupIndex++] : court.id));
     if(saved) {
         render();
         const message = `${courtTitle(id)} · ${to + 1}번째로 이동했습니다.`;
         document.getElementById('courtOrderStatus').textContent = message;
         showToast(message);
     }
-    if(restoreFocus) document.getElementById(`court-order-${id}`)?.focus();
+    if(restoreFocus) {
+        const summary = document.getElementById(`court-summary-${id}`);
+        (summary?.offsetWidth ? summary : document.getElementById(`court-order-${id}`))?.focus();
+    }
 }
 
 function clearCourtOrderSelection() {
@@ -48,26 +63,27 @@ function selectCourtOrderPosition(id) {
     }
     selectedCourtOrderHandle = document.getElementById(`court-order-${id}`);
     selectedCourtOrderHandle.setAttribute('aria-pressed', 'true');
-    const message = '옮길 위치의 코트 이동 버튼을 누르세요.';
+    const message = '같은 영역에서 옮길 위치의 코트 이동 버튼을 누르세요.';
     document.getElementById('courtOrderStatus').textContent = message;
     showToast(message);
 }
 
 function handleCourtOrderKey(event, id) {
-    const offset = {ArrowUp:-1, ArrowLeft:-1, ArrowDown:1, ArrowRight:1}[event.key];
+    const rowStep = isWaitingCourt(courts.find(court => court.id === id)) ? 1 : 3;
+    const offset = {ArrowUp:-rowStep, ArrowLeft:-1, ArrowDown:rowStep, ArrowRight:1}[event.key];
     if(!offset) return;
     event.preventDefault();
     clearCourtOrderSelection();
-    const order = getCourtsInDisplayOrder();
+    const order = getCourtOrderGroup(id);
     const from = order.findIndex(court => court.id === id);
     moveCourtToPosition(id, order[from + offset]?.id, true);
 }
 
 function startCourtHold(target, point, kind, pointerId) {
     const card = target.closest?.(courtCardSelector);
-    if(courtHold || !card || courts.length < 2) return;
+    if(courtHold || !card || !target.closest('.court-card') || getCourtOrderGroup(Number(card.dataset.courtId), courts).length < 2) return;
     const control = target.closest('button, a, input, select, textarea, [role="button"]');
-    if(control && !control.classList.contains('court-order-handle')) return;
+    if(control && !control.matches('.court-order-handle, .court-summary-button')) return;
 
     const hold = {
         card, kind, pointerId, target:null,
@@ -96,9 +112,12 @@ function activateCourtHold(hold) {
     hold.preview.hidden = false;
     hold.previewWidth = hold.preview.offsetWidth;
     hold.previewHeight = hold.preview.offsetHeight;
-    hold.area = document.getElementById('courtArea');
     updateCourtHoldPosition(hold);
-    hold.frame = requestAnimationFrame(() => scrollCourtWhileDragging(hold));
+    const panel = hold.card.closest(usesStagingSheet() ? '.staging-content' : '.staging-panel');
+    if(panel && panel.scrollHeight > panel.clientHeight) {
+        hold.area = panel;
+        hold.frame = requestAnimationFrame(() => scrollCourtWhileDragging(hold));
+    }
 }
 
 function updateCourtHold(point) {
@@ -119,7 +138,7 @@ function updateCourtHoldPosition(hold) {
     const y = Math.max(8, hold.y - hold.previewHeight - 16);
     hold.preview.style.transform = `translate(${x}px, ${y}px)`;
     const hit = document.elementFromPoint(hold.x, hold.y)?.closest(courtCardSelector);
-    const target = hit && hit !== hold.card ? hit : null;
+    const target = hit && hit !== hold.card && hit.parentElement === hold.card.parentElement ? hit : null;
     if(hold.target === target) return;
     hold.target?.classList.remove('is-court-drop-target');
     target?.classList.add('is-court-drop-target');
@@ -132,11 +151,9 @@ function scrollCourtWhileDragging(hold) {
     if(hold.moved && hold.x >= left && hold.x <= right && hold.y >= top && hold.y <= bottom) {
         const edge = Math.min(64, (bottom - top) / 3);
         const speed = (Math.max(0, hold.y - bottom + edge) - Math.max(0, top + edge - hold.y)) / 4;
-        if(speed) {
-            const previous = hold.area.scrollTop;
-            hold.area.scrollTop += speed;
-            if(hold.area.scrollTop !== previous) updateCourtHoldPosition(hold);
-        }
+        const previous = hold.area.scrollTop;
+        hold.area.scrollTop += speed;
+        if(hold.area.scrollTop !== previous) updateCourtHoldPosition(hold);
     }
     hold.frame = requestAnimationFrame(() => scrollCourtWhileDragging(hold));
 }

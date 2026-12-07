@@ -52,6 +52,48 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
         ['badminton-manager-runtime-v213', new Map()],
         ['badminton-manager-app-v214', new Map([[new URL('./index.html', base).href, new Response('court order dialog')]])],
         ['badminton-manager-runtime-v214', new Map()],
+        ['badminton-manager-app-v215', new Map([[new URL('./index.html', base).href, new Response('court board without a staging panel')]])],
+        ['badminton-manager-runtime-v215', new Map()],
+        ['badminton-manager-app-v216', new Map([[new URL('./index.html', base).href, new Response('staging with empty courts')]])],
+        ['badminton-manager-runtime-v216', new Map()],
+        ['badminton-manager-app-v217', new Map([[new URL('./css/style.css', base).href, new Response('separate staging controls')]])],
+        ['badminton-manager-runtime-v217', new Map()],
+        ['badminton-manager-app-v218', new Map([[new URL('./index.html', base).href, new Response('native staging type selector')]])],
+        ['badminton-manager-runtime-v218', new Map()],
+        ['badminton-manager-app-v219', new Map([[new URL('./js/ui.js', base).href, new Response('separate staging delete and cancel')]])],
+        ['badminton-manager-runtime-v219', new Map()],
+        ['badminton-manager-app-v220', new Map([[new URL('./css/style.css', base).href, new Response('one scrolling court row')]])],
+        ['badminton-manager-runtime-v220', new Map()],
+        ['badminton-manager-app-v221', new Map([[new URL('./css/style.css', base).href, new Response('court grid before footer fit fix')]])],
+        ['badminton-manager-runtime-v221', new Map()],
+        ['badminton-manager-app-v222', new Map([[new URL('./css/style.css', base).href, new Response('fixed-height court cards')]])],
+        ['badminton-manager-runtime-v222', new Map()],
+        ['badminton-manager-app-v223', new Map([[new URL('./css/style.css', base).href, new Response('equal-height court rows')]])],
+        ['badminton-manager-runtime-v223', new Map()],
+        ['badminton-manager-app-v224', new Map([[new URL('./css/style.css', base).href, new Response('uneven card heights in each row')]])],
+        ['badminton-manager-runtime-v224', new Map()],
+        ['badminton-manager-app-v225', new Map([[new URL('./css/style.css', base).href, new Response('court sections with flexible heights')]])],
+        ['badminton-manager-runtime-v225', new Map()],
+        ['badminton-manager-app-v226', new Map([[new URL('./css/style.css', base).href, new Response('two rows that leave space below the court board')]])],
+        ['badminton-manager-runtime-v226', new Map()],
+        ['badminton-manager-app-v227', new Map([[new URL('./css/style.css', base).href, new Response('top-aligned staging notice')]])],
+        ['badminton-manager-runtime-v227', new Map()],
+        ['badminton-manager-app-v228', new Map([[new URL('./js/ui.js', base).href, new Response('immediate reservation cancellation')]])],
+        ['badminton-manager-runtime-v228', new Map()],
+        ['badminton-manager-app-v229', new Map([[new URL('./js/ui.js', base).href, new Response('roster sheet without the selected name')]])],
+        ['badminton-manager-runtime-v229', new Map()],
+        ['badminton-manager-app-v230', new Map([[new URL('./js/matching.js', base).href, new Response('reused waiting slot keeps the old position')]])],
+        ['badminton-manager-runtime-v230', new Map()],
+        ['badminton-manager-app-v231', new Map([[new URL('./index.html', base).href, new Response('inline mobile staging panel')]])],
+        ['badminton-manager-runtime-v231', new Map()],
+        ['badminton-manager-app-v232', new Map([[new URL('./js/ui.js', base).href, new Response('court summary without team and gender labels')]])],
+        ['badminton-manager-runtime-v232', new Map()],
+        ['badminton-manager-app-v233', new Map([[new URL('./js/ui.js', base).href, new Response('staging card with framed match teams')]])],
+        ['badminton-manager-runtime-v233', new Map()],
+        ['badminton-manager-app-v234', new Map([[new URL('./css/style.css', base).href, new Response('staging card with colored player boxes')]])],
+        ['badminton-manager-runtime-v234', new Map()],
+        ['badminton-manager-app-v235', new Map([[new URL('./css/style.css', base).href, new Response('staging card with one row per team')]])],
+        ['badminton-manager-runtime-v235', new Map()],
         ['unrelated-app-cache', new Map()]
     ]);
     let online = true;
@@ -98,7 +140,7 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
     await pending;
     callbacks.get('activate')({ waitUntil(promise) { pending = promise; } });
     await pending;
-    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214]) {
+    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235]) {
         assert.equal(stores.has(`badminton-manager-app-v${version}`), false);
         assert.equal(stores.has(`badminton-manager-runtime-v${version}`), false);
     }
