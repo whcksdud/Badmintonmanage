@@ -94,6 +94,52 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
         ['badminton-manager-runtime-v234', new Map()],
         ['badminton-manager-app-v235', new Map([[new URL('./css/style.css', base).href, new Response('staging card with one row per team')]])],
         ['badminton-manager-runtime-v235', new Map()],
+        ['badminton-manager-app-v236', new Map([[new URL('./css/style.css', base).href, new Response('restored staging card with framed player cells')]])],
+        ['badminton-manager-runtime-v236', new Map()],
+        ['badminton-manager-app-v237', new Map([[new URL('./js/ui.js', base).href, new Response('staging lineup with visible gender labels')]])],
+        ['badminton-manager-runtime-v237', new Map()],
+        ['badminton-manager-app-v238', new Map([[new URL('./css/style.css', base).href, new Response('staging lineup without player boxes')]])],
+        ['badminton-manager-runtime-v238', new Map()],
+        ['badminton-manager-app-v239', new Map([[new URL('./css/style.css', base).href, new Response('staging player boxes with muted game status')]])],
+        ['badminton-manager-runtime-v239', new Map()],
+        ['badminton-manager-app-v240', new Map([[new URL('./js/ui.js', base).href, new Response('staging player boxes without visible grades')]])],
+        ['badminton-manager-runtime-v240', new Map()],
+        ['badminton-manager-app-v241', new Map([[new URL('./css/style.css', base).href, new Response('staging lineup with all players in one row')]])],
+        ['badminton-manager-runtime-v241', new Map()],
+        ['badminton-manager-app-v242', new Map([[new URL('./css/style.css', base).href, new Response('staging courts with standalone player styling')]])],
+        ['badminton-manager-runtime-v242', new Map()],
+        ['badminton-manager-app-v243', new Map([[new URL('./css/style.css', base).href, new Response('staging cards with full-width actions')]])],
+        ['badminton-manager-runtime-v243', new Map()],
+        ['badminton-manager-app-v244', new Map([[new URL('./css/style.css', base).href, new Response('staging cards with tall action footers')]])],
+        ['badminton-manager-runtime-v244', new Map()],
+        ['badminton-manager-app-v245', new Map([[new URL('./css/style.css', base).href, new Response('staging courts with tall player cards')]])],
+        ['badminton-manager-runtime-v245', new Map()],
+        ['badminton-manager-app-v246', new Map([[new URL('./css/style.css', base).href, new Response('staging player cards with uneven text alignment')]])],
+        ['badminton-manager-runtime-v246', new Map()],
+        ['badminton-manager-app-v247', new Map([[new URL('./css/style.css', base).href, new Response('staging player cards with text below center')]])],
+        ['badminton-manager-runtime-v247', new Map()],
+        ['badminton-manager-app-v248', new Map([[new URL('./css/style.css', base).href, new Response('staging badge against the top edge')]])],
+        ['badminton-manager-runtime-v248', new Map()],
+        ['badminton-manager-app-v249', new Map([[new URL('./css/style.css', base).href, new Response('staging header with tall composition controls')]])],
+        ['badminton-manager-runtime-v249', new Map()],
+        ['badminton-manager-app-v250', new Map([[new URL('./css/style.css', base).href, new Response('staging panel and card headings with different typography')]])],
+        ['badminton-manager-runtime-v250', new Map()],
+        ['badminton-manager-app-v251', new Map([[new URL('./css/style.css', base).href, new Response('three columns for a board with two courts')]])],
+        ['badminton-manager-runtime-v251', new Map()],
+        ['badminton-manager-app-v252', new Map([[new URL('./css/style.css', base).href, new Response('three columns for a board with one court')]])],
+        ['badminton-manager-runtime-v252', new Map()],
+        ['badminton-manager-app-v253', new Map([[new URL('./index.html', base).href, new Response('court transfer dialog without a separate preview')]])],
+        ['badminton-manager-runtime-v253', new Map()],
+        ['badminton-manager-app-v254', new Map([[new URL('./js/courts.js', base).href, new Response('court transfer that can automatically start a game')]])],
+        ['badminton-manager-runtime-v254', new Map()],
+        ['badminton-manager-app-v255', new Map([[new URL('./js/courts.js', base).href, new Response('reservation swap message with only the return destination')]])],
+        ['badminton-manager-runtime-v255', new Map()],
+        ['badminton-manager-app-v256', new Map([[new URL('./index.html', base).href, new Response('reservation swap preview without the existing players')]])],
+        ['badminton-manager-runtime-v256', new Map()],
+        ['badminton-manager-app-v257', new Map([[new URL('./index.html', base).href, new Response('reservation swap preview with inconsistent route labels')]])],
+        ['badminton-manager-runtime-v257', new Map()],
+        ['badminton-manager-app-v258', new Map([[new URL('./js/courts.js', base).href, new Response('transfer preview repeating the selected court number')]])],
+        ['badminton-manager-runtime-v258', new Map()],
         ['unrelated-app-cache', new Map()]
     ]);
     let online = true;
@@ -140,7 +186,7 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
     await pending;
     callbacks.get('activate')({ waitUntil(promise) { pending = promise; } });
     await pending;
-    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235]) {
+    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258]) {
         assert.equal(stores.has(`badminton-manager-app-v${version}`), false);
         assert.equal(stores.has(`badminton-manager-runtime-v${version}`), false);
     }

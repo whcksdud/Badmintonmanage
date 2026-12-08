@@ -463,7 +463,7 @@
         <details class="help-section">
             <summary><svg class="ui-icon" aria-hidden="true"><use href="#icon-shuttle"></use></svg><span>코트 운영</span><svg class="ui-icon help-chevron" aria-hidden="true"><use href="#icon-chevron-right"></use></svg></summary>
             <dl class="help-topics">
-                <div><dt>코트 추가·배정</dt><dd>상단 <strong>코트 추가</strong>(모바일 <strong>+</strong>)로 일반 코트를 추가하세요. 코트는 한 줄에 최대 3개씩 놓입니다. 작은 카드에서는 코트를 눌러 경기와 예약을 관리할 수 있습니다. 오른쪽 대기 코트 패널(모바일은 코트판 위 <strong>대기 코트</strong> 버튼)에서 <strong>자동 편성</strong> 또는 <strong>수동</strong>으로 선수 4명을 편성한 뒤 <strong>코트 배정</strong>을 누르세요. 모두 입장할 수 있는 빈 코트에서는 경기가 바로 시작되고, 그 외에는 다음 대기로 배정됩니다. 대상에 이미 예약이 있으면 기존 팀은 대기 코트로 돌아옵니다. 카드를 길게 누른 채 같은 영역의 다른 카드로 끌어 놓으면 순서가 저장됩니다.</dd></div>
+                <div><dt>코트 추가·배정</dt><dd>상단 <strong>코트 추가</strong>(모바일 <strong>+</strong>)로 일반 코트를 추가하세요. 코트는 한 줄에 최대 3개씩 놓입니다. 작은 카드에서는 코트를 눌러 경기와 예약을 관리할 수 있습니다. 오른쪽 대기 코트 패널(모바일은 코트판 위 <strong>대기 코트</strong> 버튼)에서 <strong>자동 편성</strong> 또는 <strong>수동</strong>으로 선수 4명을 편성한 뒤 <strong>코트 배정</strong>을 누르세요. 팀은 선택한 코트의 다음 대기에 들어갑니다. 빈 코트에서는 <strong>경기 시작 · 선수 입장</strong>을 눌러 시작하세요. 대상에 이미 예약이 있으면 기존 팀은 대기 코트로 옮겨집니다. 카드를 길게 누른 채 같은 영역의 다른 카드로 끌어 놓으면 순서가 저장됩니다.</dd></div>
                 <div><dt>자동·수동 편성</dt><dd>대기 코트의 <strong>자동 편성</strong>은 대기 중인 선수를 먼저 선택하고 부족한 자리는 게임 중인 선수로 채웁니다. <strong>수동</strong>으로도 게임 중인 선수를 고를 수 있습니다. VS 양쪽이 각각 한 팀입니다.</dd></div>
                 <div><dt>선수 교체</dt><dd>코트에 배치된 선수를 누르면 교체할 수 있습니다. 다음 대기의 교체 후보에는 게임 중인 선수도 포함됩니다.</dd></div>
                 <div><dt>팀 변경</dt><dd>코트의 선수를 누른 뒤 <strong>팀 변경</strong>에서 상대 팀 선수를 선택하면 두 선수의 자리를 바꿉니다. 현재 경기와 다음 대기 모두 가능하며, 혼복 코트에서는 같은 성별끼리 바꿉니다.</dd></div>
@@ -581,20 +581,30 @@
 </div></div>
 
 <!-- 다음 대기 코트 이동 모달 -->
-<div id="transferModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="transferTitle" onkeydown="if(event.key === 'Escape') closeTransferModal()"><div class="modal-box form-modal dialog-compact">
-    <div class="dialog-heading"><svg class="ui-icon" aria-hidden="true"><use href="#icon-resume"></use></svg><h3 id="transferTitle">코트 변경</h3></div>
+<div id="transferModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="transferTitle" onkeydown="if(event.key === 'Escape') closeTransferModal(); else trapDialogTab(event, 'input[type=radio]:checked, button:not(:disabled)')"><div class="modal-box form-modal dialog-compact">
+    <div class="dialog-heading"><h3 id="transferTitle">코트 변경</h3></div>
     <div class="dialog-body">
-    <section class="transfer-source" aria-label="현재 예약">
-        <div class="transfer-court-heading"><strong id="transferSourceName"></strong><span class="transfer-state">현재 예약</span></div>
-        <div id="transferSourcePlayers" class="transfer-players"></div>
-    </section>
-    <input type="hidden" id="transferCourtSelect">
-    <fieldset class="profile-choice-field"><legend>변경할 코트</legend>
-        <div id="transferCourtOptions" class="transfer-court-options"></div>
-    </fieldset>
-    </div><div class="dialog-actions">
-        <button id="transferConfirmButton" class="btn btn-primary" onclick="confirmTransferNext()">코트 변경</button>
-        <button class="btn btn-outline" onclick="closeTransferModal()">취소</button>
+        <input type="hidden" id="transferCourtSelect">
+        <fieldset class="profile-choice-field transfer-destinations"><legend id="transferDestinationLabel">변경할 코트</legend>
+            <div id="transferCourtOptions" class="transfer-court-options"></div>
+        </fieldset>
+        <section class="transfer-preview" aria-labelledby="transferPreviewTitle">
+            <h4 id="transferPreviewTitle">배정 후</h4>
+            <div class="transfer-routes" aria-live="polite" aria-atomic="true">
+                <div class="transfer-team-route">
+                    <p class="transfer-route"><span id="transferSourceName"></span><span class="transfer-arrow" aria-hidden="true">→</span><span class="sr-only">에서</span><strong id="transferResult"></strong><span class="sr-only">에 배정</span></p>
+                    <div id="transferSourcePlayers" class="transfer-players"></div>
+                </div>
+                <div id="transferSwap" class="transfer-team-route transfer-swap" hidden>
+                    <p class="transfer-route"><span id="transferSwapFrom"></span><span class="transfer-arrow" aria-hidden="true">→</span><span class="sr-only">에서</span><strong id="transferSwapTo"></strong><span class="sr-only">에 배정</span></p>
+                    <div id="transferSwapPlayers" class="transfer-players"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+    <div class="dialog-actions">
+        <button id="transferConfirmButton" type="button" class="btn btn-primary" onclick="confirmTransferNext()">코트 변경</button>
+        <button type="button" class="btn btn-outline" onclick="closeTransferModal()">취소</button>
     </div>
 </div></div>
 

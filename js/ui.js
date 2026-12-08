@@ -415,11 +415,12 @@ function fitCourtGrid() {
     const height = document.getElementById('courtBoard').clientHeight;
     if(!height) return;
     const grid = document.getElementById('courtGrid');
-    const rows = Math.max(1, Math.ceil(grid.childElementCount / 3));
     const styles = getComputedStyle(grid);
+    const columns = Number(styles.getPropertyValue('--court-columns'));
+    const rows = Math.max(1, Math.ceil(grid.childElementCount / columns));
     const gap = parseFloat(styles.rowGap);
     const availableHeight = height - gap * (rows - 1);
-    const columnWidth = (grid.clientWidth - 2 * parseFloat(styles.columnGap)) / 3;
+    const columnWidth = (grid.clientWidth - (columns - 1) * parseFloat(styles.columnGap)) / columns;
     const summary = columnWidth < 222 || availableHeight / rows < parseFloat(styles.getPropertyValue('--court-compact-height'));
     const legend = document.getElementById('courtSummaryLegend');
     legend.hidden = !summary;
@@ -581,13 +582,13 @@ function handleCourtDetailKey(event) {
     trapDialogTab(event);
 }
 
-function trapDialogTab(event) {
+function trapDialogTab(event, selector = 'button:not(:disabled)') {
     if(event.key !== 'Tab') return;
-    const buttons = [...event.currentTarget.querySelectorAll('button:not(:disabled)')];
-    const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
+    const controls = [...event.currentTarget.querySelectorAll(selector)];
+    const edge = event.shiftKey ? controls[0] : controls.at(-1);
     if(event.target !== edge) return;
     event.preventDefault();
-    (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
 }
 
 function getCourtActionControl(id) {
@@ -606,7 +607,7 @@ function renderWaitingCourt(court) {
             ${renderCourtOrderHandle(court.id, title)}
         </div>
         <div class="game-section">
-            ${renderMatchTeams(court, 'next', 'next-chip')}
+            ${renderMatchTeams(court, 'next')}
         </div>
         <div class="next-section">
             <div class="reservation-actions">
@@ -620,11 +621,14 @@ function renderWaitingCourt(court) {
 function renderMatchTeams(court, area, chipClass = '') {
     const match = court[area];
     if(!Array.isArray(match)) return '';
+    const renderPlayer = area === 'next' && isWaitingCourt(court)
+        ? index => renderStagingPlayer(court, index)
+        : index => renderChip(court, area, index, chipClass);
     if(match.length !== 4) {
-        return `<div class="player-grid">${match.map((player, index) => renderChip(court, area, index, chipClass)).join('')}</div>`;
+        return `<div class="player-grid">${match.map((player, index) => renderPlayer(index)).join('')}</div>`;
     }
 
-    const renderTeamPlayers = indexes => indexes.map(index => renderChip(court, area, index, chipClass)).join('');
+    const renderTeamPlayers = indexes => indexes.map(renderPlayer).join('');
     return `<div class="match-teams">
         <div class="match-team team-a" role="group" aria-label="A팀">
             <div class="match-team-players">${renderTeamPlayers([0, 1])}</div>
@@ -634,6 +638,22 @@ function renderMatchTeams(court, area, chipClass = '') {
             <div class="match-team-players">${renderTeamPlayers([2, 3])}</div>
         </div>
     </div>`;
+}
+
+function renderStagingPlayer(court, index) {
+    const player = court.next[index];
+    const name = escapeHTML(player.name);
+    const tier = tiers[player.tier];
+    const isMale = player.gender === 'M';
+    const playing = isPlayerInCourtArea(player.id, 'active');
+    const label = `${name} · ${isMale ? '남성' : '여성'} · ${tier}${playing ? ' · 게임 중' : ''} · 선수 변경`;
+    return `<button type="button" class="player-chip match-player-chip next-chip gender-card ${getGenderCardClass(player.gender)} staging-player" aria-label="${label}" aria-haspopup="dialog" aria-controls="swapModal" onclick="openSwap(${court.id}, 'next', ${index})">
+        ${playing ? '<span class="next-playing-badge">게임 중</span>' : ''}
+        <span class="staging-player-identity">
+            <span class="p-name" title="${name}">${name}</span>
+            <span class="p-info">${tier}</span>
+        </span>
+    </button>`;
 }
 
 function renderChip(court, area, idx, cls='') {

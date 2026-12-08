@@ -133,11 +133,20 @@ test('대기 코트의 자동 편성은 대기 선수 우선·경기 중 보충�
 
 test('대기 코트 수동 편성·선수 교체·취소는 현재 경기와 선수 대기 시각을 보존한다',()=>{
     const list=roster(8); list.slice(0,4).forEach(p=>p.status='playing');
+    list[6].gender = 'F';
     const app=runtime(list,[court(1,{active:list.slice(0,4),startTime:1000}),court(2,{isWaiting:true})]);
     app.run('openManualMatch(2); [1,5,6,7].forEach(toggleManualSelect); confirmManualMatch()');
     assert.equal(app.run('courts[1].next.length'),4);
     assert.equal(app.run('players[0].status'), 'playing');
-    app.run('openSwap(2,"next",courts[1].next.findIndex(p=>p.id===7)); doSwap(8)');
+    const view = app.elements.get('stagingCourtList').innerHTML;
+    assert.match(view, /class="match-versus" aria-hidden="true">VS</);
+    assert.match(view, /class="player-chip match-player-chip next-chip gender-card gender-f staging-player" aria-label="선수7 · 여성 · C조 · 선수 변경"/);
+    assert.doesNotMatch(view, />\s*[남여]\s*</);
+    assert.match(view, /class="next-playing-badge">게임 중<\/span>\s*<span class="staging-player-identity">/);
+    assert.equal([...view.matchAll(/class="p-info">C조</g)].length, 4);
+    app.run('openSwap(2,"next",courts[1].next.findIndex(p=>p.id===7))');
+    assert.equal(app.elements.get('swapHelp').innerText, '선수7 · 여성 · C조 · 대기 코트 1');
+    app.run('doSwap(8)');
     assert.equal(app.run('courts[1].next.some(p=>p.id===8)&&players[6].status==="waiting"'),true);
     app.run('cancelNext(2)');
     assert.equal(app.run('courts[1].next.length===0&&courts[0].startTime===1000'),true);
@@ -149,7 +158,8 @@ test('대기 코트에서 실제 코트로만 배정하고 현재 경기·팀 �
     const app=runtime(list,[court(1,{active:list.slice(0,4),startTime:1000}),court(2,{isWaiting:true,next:list.slice(4)}),court(3,{isWaiting:true})]);
     app.run('openTransferNext(2)');
     assert.ok(!app.elements.get('transferCourtOptions').innerHTML.includes('transfer-court-3'));
-    assert.equal(app.elements.get('transferConfirmButton').innerText,'대기 입장');
+    assert.equal(app.elements.get('transferConfirmButton').innerText,'1번 코트에 배정');
+    assert.equal(app.elements.get('transferResult').innerText,'다음 대기');
     app.set('transferCourtSelect',1); app.run('confirmTransferNext()');
     assert.deepEqual(app.json('courts[0].next.map(p=>p.id)'),[5,6,7,8]);
     assert.equal(app.run('courts[1].next.length===0&&courts[0].startTime===1000&&history.length===0'),true);
@@ -168,16 +178,22 @@ test('빈 실제 코트에 배정한 경기 중 선수는 원래 경기 종료 �
     assert.equal(app.run('courts[1].active.length===4&&courts[1].next.length===0'),true);
 });
 
-test('빈 코트에 기존 예약이 있으면 바로 입장하고 기존 예약을 대기 코트로 옮겨 보존한다',()=>{
+test('빈 코트에 기존 예약이 있으면 두 팀의 예약을 맞바꾸고 경기 시작을 기다린다',()=>{
     const list=roster(8);list.forEach(p=>p.status='reserved');
     const app=runtime(list,[court(1,{next:list.slice(0,4)}),court(2,{isWaiting:true,next:list.slice(4)})]);
     app.run('openTransferNext(2)');
-    assert.equal(app.elements.get('transferConfirmButton').innerText,'경기 입장 · 예약 맞바꾸기');
+    assert.equal(app.elements.get('transferConfirmButton').innerText,'1번 코트에 배정');
+    assert.equal(app.elements.get('transferResult').innerText,'다음 대기');
+    assert.equal(app.elements.get('transferSourceName').innerText,'대기 코트 1');
+    assert.equal(app.elements.get('transferSwapFrom').innerText,'기존 대기');
+    assert.equal(app.elements.get('transferSwapTo').innerText,'대기 코트 1');
+    assert.match(app.elements.get('transferSwapPlayers').innerHTML, /선수1 · 선수2.*선수3 · 선수4/);
+    assert.match(app.elements.get('transferSourcePlayers').innerHTML, /선수5 · 선수6.*선수7 · 선수8/);
     app.run('confirmTransferNext()');
-    assert.deepEqual(app.json('courts[0].active.map(p=>p.id)'),[5,6,7,8]);
-    assert.deepEqual(app.json('courts.map(c=>c.next.map(p=>p.id))'),[[],[1,2,3,4]]);
+    assert.equal(app.run('courts[0].active.length===0 && courts[0].startTime===null'),true);
+    assert.deepEqual(app.json('courts.map(c=>c.next.map(p=>p.id))'),[[5,6,7,8],[1,2,3,4]]);
     const reloaded=runtime([],[],app.storage);
-    assert.equal(reloaded.run('courts[1].isWaiting&&players.slice(0,4).every(p=>p.status==="reserved")&&players.slice(4).every(p=>p.status==="playing")'),true);
+    assert.equal(reloaded.run('courts[1].isWaiting && players.every(p=>p.status==="reserved")'),true);
     reloaded.run('undoLastAction(); executeConfirm()');
     assert.deepEqual(reloaded.json('courts.map(c=>c.next.map(p=>p.id))'),[[1,2,3,4],[5,6,7,8]]);
 });
@@ -239,32 +255,38 @@ test('수동 편성은 취소하거나 저장에 실패하면 빈 코트를 만�
     assert.match(app.elements.get('stagingCourtList').innerHTML, /편성된 다음 경기가 없습니다/);
 });
 
-test('대기 코트에서 빈 일반 코트로 입장하면 한 번의 저장으로 경기와 타이머를 시작하고 되돌릴 수 있다',()=>{
+test('빈 일반 코트에 배정해도 다음 대기에 머물며 경기 시작 버튼을 눌러야 타이머가 시작된다',()=>{
     const list=roster(4);list.forEach(p=>p.status='reserved');
     const app=runtime(list,[court(1),court(2,{isWaiting:true,next:list})]);
     const before=app.run('serializeState()');
     app.run('openTransferNext(2)');
-    assert.equal(app.elements.get('transferConfirmButton').innerText,'경기 입장');
+    assert.equal(app.elements.get('transferResult').innerText,'다음 대기');
     app.run('confirmTransferNext(); confirmTransferNext()');
-    assert.deepEqual(app.json('courts[0].active.map(p=>p.id)'),[1,2,3,4]);
-    assert.equal(app.run('courts[0].startTime'),10000000);
-    assert.equal(app.run('courts[0].next.length===0&&courts[1].next.length===0&&history.length===0'),true);
-    assert.equal(app.run('players.every(p=>p.status==="playing"&&p.games===0&&p.waitingSince===null)'),true);
+    assert.deepEqual(app.json('courts[0].next.map(p=>p.id)'),[1,2,3,4]);
+    assert.equal(app.run('courts[0].active.length===0 && courts[0].startTime===null && courts[1].next.length===0 && history.length===0'),true);
+    assert.equal(app.run('players.every(p=>p.status==="reserved"&&p.games===0)'),true);
     const reloaded=runtime([],[],app.storage);
-    assert.equal(reloaded.run('courts[0].active[0]===players[0]&&courts[0].startTime===10000000'),true);
+    assert.equal(reloaded.run('courts[0].next[0]===players[0] && courts[0].startTime===null'),true);
     reloaded.run('undoLastAction(); executeConfirm()');
     assert.equal(reloaded.run('serializeState()'),before);
+
+    app.run('endGame(1)');
+    assert.deepEqual(app.json('courts[0].active.map(p=>p.id)'),[1,2,3,4]);
+    assert.equal(app.run('courts[0].startTime===10000000 && courts[0].next.length===0 && history.length===0'),true);
 });
 
-test('배정할 코트 선택을 바꾸면 경기 입장·대기 입장 버튼이 코트와 선수의 현재 상태를 따른다',()=>{
+test('배정 대상을 바꾸면 배정 결과와 버튼 이름이 선택한 코트를 따른다',()=>{
     const list=roster(8);list.slice(0,4).forEach(p=>p.status='playing');list.slice(4).forEach(p=>p.status='reserved');
     const app=runtime(list,[court(1,{active:list.slice(0,4),startTime:1000}),court(2),court(3,{isWaiting:true,next:list.slice(4)})]);
     app.run('openTransferNext(3)');
-    assert.equal(app.elements.get('transferConfirmButton').innerText,'대기 입장');
-    app.set('transferCourtSelect',2);app.run('updateTransferNextPreview()');
-    assert.equal(app.elements.get('transferConfirmButton').innerText,'경기 입장');
-    app.run('courts[2].next[0]=players[0]; updateTransferNextPreview()');
-    assert.equal(app.elements.get('transferConfirmButton').innerText,'대기 입장');
+    assert.equal(app.elements.get('transferResult').innerText,'다음 대기');
+    assert.equal(app.elements.get('transfer-state-1').innerText,'예약 없음');
+    assert.equal(app.elements.get('transfer-state-2').innerText,'빈 코트');
+    assert.equal(app.elements.get('transferConfirmButton').innerText,'2번 코트에 배정');
+    assert.equal(app.elements.get('transferSwap').hidden,true);
+    app.set('transferCourtSelect',1);app.run('updateTransferNextPreview()');
+    assert.equal(app.elements.get('transferResult').innerText,'다음 대기');
+    assert.equal(app.elements.get('transferConfirmButton').innerText,'1번 코트에 배정');
 });
 
 test('배정 창을 연 뒤 대상이 경기 중으로 바뀌면 현재 경기를 덮어쓰지 않고 대기 입장한다',()=>{
