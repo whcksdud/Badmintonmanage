@@ -154,6 +154,19 @@
     </div>
 </div>
 
+<div id="stagingMatchInfoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="stagingMatchInfoTitle" aria-describedby="stagingMatchInfoNote" onclick="if(event.target === this) closeStagingMatchInfo()" onkeydown="if(event.key === 'Escape') closeStagingMatchInfo(); else trapDialogTab(event)">
+    <div class="modal-box form-modal dialog-compact">
+        <div class="dialog-heading">
+            <h3 id="stagingMatchInfoTitle">대기 코트 경기 이력</h3>
+            <button id="stagingMatchInfoClose" type="button" class="btn btn-outline" onclick="closeStagingMatchInfo()">닫기</button>
+        </div>
+        <div class="dialog-body">
+            <div id="stagingMatchInfoBody"></div>
+            <p id="stagingMatchInfoNote" class="field-note staging-match-info-note">만난 횟수는 저장된 경기 기록 기준이에요.</p>
+        </div>
+    </div>
+</div>
+
 <!-- 선수 등록 모달 -->
 <div id="pModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pModalTitle"><div class="modal-box form-modal">
     <div class="dialog-heading"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><h3 id="pModalTitle">선수 등록</h3></div>

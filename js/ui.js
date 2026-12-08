@@ -590,6 +590,7 @@ function renderWaitingCourt(court) {
             <button id="staging-select-${court.id}" type="button" class="court-heading staging-card-select" aria-pressed="${court.id === selectedStagingCourtId}" onclick="toggleStagingCourtSelection(${court.id})" ${renderCourtOrderKeys(court.id)}>
                 <span class="staging-selection-mark" aria-hidden="true"></span><span class="court-title">${title}</span>
             </button>
+            ${court.next.length > 1 ? `<button id="staging-match-info-${court.id}" type="button" class="next-icon-button staging-match-info" onclick="openStagingMatchInfo(${court.id})" aria-label="${title} 경기 이력" title="경기 이력" aria-haspopup="dialog" aria-controls="stagingMatchInfoModal">${renderUIIcon('info')}</button>` : ''}
             <button type="button" class="court-dismiss staging-card-cancel" onclick="delCourt(${court.id})" aria-label="${title} 편성 취소" title="편성 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
         </div>
         <div class="game-section">

@@ -1,5 +1,7 @@
 // Match history and overall/player statistics.
 
+let stagingMatchInfoCourtId = null;
+
 function getHistoryTeams(record) {
     if(Array.isArray(record.teamNames) && record.teamNames.length === 2 && record.teamNames.every(team => Array.isArray(team))) {
         return record.teamNames;
@@ -83,6 +85,90 @@ function getPlayerStatistics(playerId) {
         uniquePartners: relations.filter(relationship => relationship.sameTeam > 0).length,
         uniqueOpponents: relations.filter(relationship => relationship.opponent > 0).length
     };
+}
+
+function getStagingMatchPairs(lineup) {
+    return lineup.slice(0, -1).flatMap((player, index) => {
+        const {relations} = getPlayerStatistics(player.id);
+        return lineup.slice(index + 1).map(other => {
+            const relation = relations.find(({playerId}) => String(playerId) === String(other.id));
+            return {
+                names: `${escapeHTML(player.name)} · ${escapeHTML(other.name)}`,
+                together: relation?.together ?? 0,
+                sameTeam: relation?.sameTeam ?? 0,
+                opponent: relation?.opponent ?? 0
+            };
+        });
+    });
+}
+
+function renderStagingMatchDiagram(lineup, pairs) {
+    const today = new Date(Date.now());
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const playerIds = new Set(lineup.map(player => String(player.id)));
+    const gamesToday = history.filter(record => {
+        const playedToday = record.endTime >= today.getTime() && record.endTime < tomorrow.getTime();
+        if(!playedToday || !Array.isArray(record.pIds) || record.pIds.length !== 4) return false;
+        const recordedIds = new Set(record.pIds.map(String));
+        return [...playerIds].every(id => recordedIds.has(id));
+    }).length;
+
+    const positions = ['a-top', 'a-bottom', 'b-top', 'b-bottom'];
+    const cards = lineup.map((player, index) => `<div class="staging-match-player" data-position="${positions[index]}">
+        <strong>${escapeHTML(player.name)}</strong>
+        <div class="staging-match-player-meta"><span>${tiers[player.tier]}</span><span>${player.games}게임</span>${isPlayerInCourtArea(player.id, 'active') ? '<span class="staging-match-playing">경기 중</span>' : ''}</div>
+    </div>`).join('');
+    const [left, top, descending, ascending, bottom, right] = pairs;
+    const count = pair => `<span class="staging-match-count" data-played="${pair.together > 0}">
+        <span class="sr-only">${pair.names}, 전체 ${pair.together}판, 같은 팀 ${pair.sameTeam}판, 상대 팀 ${pair.opponent}판</span><span aria-hidden="true">${pair.together}판</span>
+    </span>`;
+    const edge = (pair, position) => `<div class="staging-match-edge" data-position="${position}" data-played="${pair.together > 0}">${count(pair)}</div>`;
+
+    return `<p class="staging-match-today" data-first="${gamesToday === 0}">${gamesToday ? `오늘 이 조합으로 ${gamesToday}판 만났어요` : '오늘 처음 만나는 조합이에요'}</p>
+        <div class="staging-match-diagram" role="group" aria-label="선수 조합별 만난 경기 수">
+            <span class="staging-match-team" data-position="a-label">A팀</span><span class="staging-match-team" data-position="b-label">B팀</span>
+            ${cards}
+            ${edge(left, 'left')}${edge(top, 'top')}${edge(bottom, 'bottom')}${edge(right, 'right')}
+            <div class="staging-match-diagonals">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <line x1="34" y1="0" x2="66" y2="100" vector-effect="non-scaling-stroke" data-played="${descending.together > 0}"/>
+                    <line x1="66" y1="0" x2="34" y2="100" vector-effect="non-scaling-stroke" data-played="${ascending.together > 0}"/>
+                </svg>
+                <div class="staging-match-cross-count" data-position="descending">${count(descending)}</div>
+                <div class="staging-match-cross-count" data-position="ascending">${count(ascending)}</div>
+            </div>
+        </div>`;
+}
+
+function renderStagingMatchPairTable(pairs) {
+    return `<table class="staging-match-info-table" aria-label="선수 조합별 만난 경기 수">
+        <thead><tr><th scope="col">선수 조합</th><th scope="col">합계</th><th scope="col">같은 팀</th><th scope="col">상대 팀</th></tr></thead>
+        <tbody>${pairs.map(pair => `<tr><th scope="row">${pair.names}</th><td class="staging-match-info-total">${pair.together}</td><td>${pair.sameTeam}</td><td>${pair.opponent}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function openStagingMatchInfo(courtId) {
+    const court = courts.find(candidate => candidate.id === courtId && isWaitingCourt(candidate));
+    if(!court || court.next.length < 2) return;
+
+    const pairs = getStagingMatchPairs(court.next);
+    document.getElementById('stagingMatchInfoBody').innerHTML = court.next.length === 4
+        ? renderStagingMatchDiagram(court.next, pairs)
+        : renderStagingMatchPairTable(pairs);
+
+    stagingMatchInfoCourtId = courtId;
+    document.getElementById('stagingMatchInfoTitle').innerText = `${courtTitle(courtId)} · 경기 이력`;
+    document.getElementById('stagingMatchInfoModal').style.display = 'flex';
+    document.getElementById('stagingMatchInfoClose').focus();
+}
+
+function closeStagingMatchInfo() {
+    document.getElementById('stagingMatchInfoModal').style.display = 'none';
+    const trigger = document.getElementById(`staging-match-info-${stagingMatchInfoCourtId}`);
+    stagingMatchInfoCourtId = null;
+    (trigger ?? document.getElementById('stagingTitle')).focus({preventScroll:true});
 }
 
 function getOverallStatistics() {

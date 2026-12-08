@@ -196,10 +196,10 @@ function setCourtMatch(court, area, match, type = court.type) {
 }
 
 function renderTransferPlayers(match) {
-    const names = match.map(player => escapeHTML(player.name));
-    if(names.length !== 4) return `<span>${names.join(' · ')}</span>`;
-    const renderTeam = (team, label) => `<span class="transfer-team" role="group" aria-label="${label}">${team.join(' · ')}</span>`;
-    return `${renderTeam(names.slice(0, 2), 'A팀')}<span class="transfer-versus" aria-hidden="true">VS</span>${renderTeam(names.slice(2), 'B팀')}`;
+    const renderCards = players => players.map(player => `<span class="transfer-player">${escapeHTML(player.name)}</span>`).join(' ');
+    if(match.length !== 4) return `<span class="transfer-team">${renderCards(match)}</span>`;
+    const renderTeam = (team, label) => `<span class="transfer-team" role="group" aria-label="${label}">${renderCards(team)}</span>`;
+    return `${renderTeam(match.slice(0, 2), 'A팀')}<span class="transfer-versus" aria-hidden="true">VS</span>${renderTeam(match.slice(2), 'B팀')}`;
 }
 
 function openTransferNext(cId) {

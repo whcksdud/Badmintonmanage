@@ -180,6 +180,12 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
         ['badminton-manager-runtime-v277', new Map()],
         ['badminton-manager-app-v278', new Map([[new URL('./css/style.css', base).href, new Response('staging controls with a different split button style')]])],
         ['badminton-manager-runtime-v278', new Map()],
+        ['badminton-manager-app-v279', new Map([[new URL('./js/courts.js', base).href, new Response('transfer preview with names joined inline')]])],
+        ['badminton-manager-runtime-v279', new Map()],
+        ['badminton-manager-app-v280', new Map([[new URL('./index.html', base).href, new Response('staging court without encounter information')]])],
+        ['badminton-manager-runtime-v280', new Map()],
+        ['badminton-manager-app-v281', new Map([[new URL('./index.html', base).href, new Response('staging encounters shown in a table')]])],
+        ['badminton-manager-runtime-v281', new Map()],
         ['unrelated-app-cache', new Map()]
     ]);
     let online = true;
@@ -226,7 +232,7 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
     await pending;
     callbacks.get('activate')({ waitUntil(promise) { pending = promise; } });
     await pending;
-    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278]) {
+    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281]) {
         assert.equal(stores.has(`badminton-manager-app-v${version}`), false);
         assert.equal(stores.has(`badminton-manager-runtime-v${version}`), false);
     }

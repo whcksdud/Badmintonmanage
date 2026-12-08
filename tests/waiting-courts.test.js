@@ -66,7 +66,7 @@ test('상단 배정 버튼은 선택한 대기 팀을 배정하고 남은 팀으
     app.run('toggleStagingCourtSelection(4); render(); assignSelectedStagingCourt()');
     assert.match(cards.innerHTML, /id="staging-select-4"[^>]*aria-pressed="true"/);
     assert.equal(app.elements.get('transferSourceName').innerText, '대기 코트 2');
-    assert.match(app.elements.get('transferSourcePlayers').innerHTML, /선수5 · 선수6/);
+    assert.match(app.elements.get('transferSourcePlayers').innerHTML, /aria-label="A팀"><span class="transfer-player">선수5<\/span> <span class="transfer-player">선수6<\/span>/);
     app.run('confirmTransferNext()');
     assert.deepEqual(app.json('courts[0].next.map(player => player.id)'), [5, 6, 7, 8]);
     assert.match(cards.innerHTML, /id="staging-select-3"[^>]*aria-pressed="true"/);
@@ -74,6 +74,45 @@ test('상단 배정 버튼은 선택한 대기 팀을 배정하고 남은 팀으
     app.run('assignSelectedStagingCourt(); confirmTransferNext()');
     assert.deepEqual(app.json('courts[1].next.map(player => player.id)'), [1, 2, 3, 4]);
     assert.equal(assign.disabled, true);
+});
+
+test('대기 코트 정보창은 편성된 선수 조합별 전체·같은 팀·상대 팀 횟수를 표시한다', () => {
+    const list = roster(6);
+    list[0].name = '<선수1>';
+    const app = runtime(list, [court(1), court(2, {isWaiting:true, next:list.slice(0, 4)})]);
+    app.context.records = [
+        {pIds:[1, 2, 5, 6]},
+        {pIds:[1, 5, 2, 6]},
+        {pIds:[3, 4, 5, 6]},
+        {pIds:[3, 1, 4, 6]},
+        {names:'<선수1>, 선수2, 선수3, 선수4'}
+    ];
+    app.run('history = records; openStagingMatchInfo(2)');
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /aria-label="대기 코트 1 경기 이력"/);
+    assert.equal(app.elements.get('stagingMatchInfoTitle').innerText, '대기 코트 1 · 경기 이력');
+    assert.equal(app.elements.get('stagingMatchInfoModal').style.display, 'flex');
+    const body = app.elements.get('stagingMatchInfoBody');
+    assert.match(body.innerHTML, /오늘 처음 만나는 조합이에요/);
+    const counts = [...body.innerHTML.matchAll(/class="sr-only">([^<]+)<\/span><span aria-hidden="true">(\d+)판<\/span>/g)]
+        .map(([, label, total]) => [label, Number(total)]);
+    assert.deepEqual(counts, [
+        ['&lt;선수1&gt; · 선수2, 전체 2판, 같은 팀 1판, 상대 팀 1판', 2],
+        ['&lt;선수1&gt; · 선수3, 전체 1판, 같은 팀 1판, 상대 팀 0판', 1],
+        ['선수2 · 선수4, 전체 0판, 같은 팀 0판, 상대 팀 0판', 0],
+        ['선수3 · 선수4, 전체 2판, 같은 팀 1판, 상대 팀 1판', 2],
+        ['&lt;선수1&gt; · 선수4, 전체 1판, 같은 팀 0판, 상대 팀 1판', 1],
+        ['선수2 · 선수3, 전체 0판, 같은 팀 0판, 상대 팀 0판', 0]
+    ]);
+
+    app.run('history.push({pIds:[2, 4, 1, 3], endTime:Date.now() - 86400000}); openStagingMatchInfo(2)');
+    assert.match(body.innerHTML, /오늘 처음 만나는 조합이에요/);
+    app.run('history.push({pIds:[4, 3, 2, 1], endTime:Date.now()}); openStagingMatchInfo(2)');
+    assert.match(body.innerHTML, /오늘 이 조합으로 1판 만났어요/);
+    app.run('courts[1].next.pop(); openStagingMatchInfo(2)');
+    assert.match(body.innerHTML, /<table class="staging-match-info-table"/);
+    assert.equal([...body.innerHTML.matchAll(/scope="row"/g)].length, 3);
+    app.run('closeStagingMatchInfo()');
+    assert.equal(app.elements.get('stagingMatchInfoModal').style.display, 'none');
 });
 
 for(const [mode, compose] of [
@@ -221,8 +260,9 @@ test('빈 코트에 기존 예약이 있으면 두 팀의 예약을 맞바꾸고
     assert.equal(app.elements.get('transferSourceName').innerText,'대기 코트 1');
     assert.equal(app.elements.get('transferSwapFrom').innerText,'기존 대기');
     assert.equal(app.elements.get('transferSwapTo').innerText,'대기 코트 1');
-    assert.match(app.elements.get('transferSwapPlayers').innerHTML, /선수1 · 선수2.*선수3 · 선수4/);
-    assert.match(app.elements.get('transferSourcePlayers').innerHTML, /선수5 · 선수6.*선수7 · 선수8/);
+    const previewNames = id => [...app.elements.get(id).innerHTML.matchAll(/class="transfer-player">([^<]+)<\/span>/g)].map(([,name]) => name);
+    assert.deepEqual(previewNames('transferSwapPlayers'), ['선수1', '선수2', '선수3', '선수4']);
+    assert.deepEqual(previewNames('transferSourcePlayers'), ['선수5', '선수6', '선수7', '선수8']);
     app.run('confirmTransferNext()');
     assert.equal(app.run('courts[0].active.length===0 && courts[0].startTime===null'),true);
     assert.deepEqual(app.json('courts.map(c=>c.next.map(p=>p.id))'),[[5,6,7,8],[1,2,3,4]]);
