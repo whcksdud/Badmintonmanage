@@ -415,20 +415,21 @@ function fitCourtGrid() {
     const height = document.getElementById('courtBoard').clientHeight;
     if(!height) return;
     const grid = document.getElementById('courtGrid');
+    if(grid.firstElementChild?.classList.contains('court-board-empty')) return;
     const styles = getComputedStyle(grid);
     const columns = Number(styles.getPropertyValue('--court-columns'));
     const rows = Math.max(1, Math.ceil(grid.childElementCount / columns));
     const gap = parseFloat(styles.rowGap);
     const availableHeight = height - gap * (rows - 1);
+    const rowHeight = Math.max(0, Math.floor(availableHeight / rows));
     const columnWidth = (grid.clientWidth - (columns - 1) * parseFloat(styles.columnGap)) / columns;
-    const summary = columnWidth < 222 || availableHeight / rows < parseFloat(styles.getPropertyValue('--court-compact-height'));
-    const legend = document.getElementById('courtSummaryLegend');
-    legend.hidden = !summary;
-    const rowHeight = Math.max(0, Math.floor((availableHeight - legend.offsetHeight) / rows));
+    const mobile = window.matchMedia('(max-width: 600px)').matches;
+    const summary = mobile || columnWidth < 222 || rowHeight < parseFloat(styles.getPropertyValue('--court-compact-height'));
     grid.style.setProperty('--court-row-height', `${rowHeight}px`);
     grid.classList.toggle('fill-court-rows', rows === 2);
     grid.classList.toggle('compact-courts', rowHeight < parseFloat(styles.getPropertyValue('--court-full-height')));
     grid.classList.toggle('summary-courts', summary);
+    grid.classList.toggle('summary-has-space', mobile && rowHeight >= 236);
     grid.classList.toggle('short-courts', rowHeight < 188);
     grid.classList.toggle('minimal-courts', rowHeight < 125);
 }
@@ -491,7 +492,7 @@ function renderRegularCourt(c, detail = false) {
 
     return `
     <div id="${prefix}court-card-${c.id}" class="court-card" data-court-id="${c.id}">
-        ${detail ? '' : renderCourtSummary(c, title, stateLabel, stateColor)}
+        ${detail ? '' : renderCourtSummary(c, title, stateLabel, stateColor, waitNote, mainBtnHTML)}
         <div class="cc-header">
             <div class="court-heading">
                 <span class="court-title">${title}</span>
@@ -503,11 +504,11 @@ function renderRegularCourt(c, detail = false) {
                 <button type="button" class="court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제">${renderUIIcon('trash')}</button>
             </div>
         </div>
-        <div class="game-section"${waitNote ? ` title="${waitNote}"` : ''}>
+        <div class="game-section">
             ${activeHTML}
-            ${waitNote ? `<p class="court-wait-note"><span aria-hidden="true">다른 코트 경기 종료 후 시작</span><span class="sr-only">${waitNote}</span></p>` : ''}
         </div>
-        <div class="next-section">
+        <div class="next-section"${waitNote ? ` title="${waitNote}"` : ''}>
+            ${waitNote ? `<p class="court-wait-note"><span aria-hidden="true">다른 코트 경기 종료 후 시작</span><span class="sr-only">${waitNote}</span></p>` : ''}
             <div class="next-heading">
                 <span class="section-label">다음 대기${hasNext ? '<span class="status-dot" aria-hidden="true"></span>' : ''}</span>
                 ${hasNext ? `<div class="next-actions">
@@ -534,22 +535,32 @@ function renderCourtSummaryTeams(match) {
             </span>`;
         }).join('')}
     </span>`;
-    return `<span class="court-summary-roster">${team(match.slice(0, 2), 'A')}${match.length > 2 ? team(match.slice(2), 'B') : ''}</span>`;
+    return `<span class="court-summary-roster">${team(match.slice(0, 2), 'A')}${match.length > 2 ? `<span class="court-summary-versus" aria-hidden="true">VS</span>${team(match.slice(2), 'B')}` : ''}</span>`;
 }
 
-function renderCourtSummary(court, title, stateLabel, stateColor) {
+function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, mainBtnHTML) {
     const running = court.active.length && court.startTime;
     const descriptions = [`summary-state-${court.id}`];
     if(court.active.length) descriptions.push(`summary-active-${court.id}`);
     if(court.next.length) descriptions.push(`summary-next-${court.id}`);
-    return `<button id="court-summary-${court.id}" type="button" class="court-summary-button"
-        aria-label="${title} 상세" aria-describedby="${descriptions.join(' ')}" aria-haspopup="dialog" aria-controls="courtDetailModal"
-        onclick="openCourtDetail(${court.id})" onkeydown="handleCourtOrderKey(event, ${court.id})">
-        <span class="court-summary-heading"><strong>${title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
-        <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
-        ${court.active.length ? `<span id="summary-active-${court.id}" class="court-summary-players">${renderCourtSummaryTeams(court.active)}</span>` : ''}
-        ${court.next.length ? `<span id="summary-next-${court.id}" class="court-summary-players court-summary-next"><strong>다음 대기</strong>${renderCourtSummaryTeams(court.next)}</span>` : ''}
-    </button>`;
+    return `<div class="court-summary">
+        <button id="court-summary-${court.id}" type="button" class="court-summary-button"
+            aria-label="${title} 상세" aria-describedby="${descriptions.join(' ')}" aria-haspopup="dialog" aria-controls="courtDetailModal"
+            onclick="openCourtDetail(${court.id})" onkeydown="handleCourtOrderKey(event, ${court.id})">
+            <span class="court-summary-heading">
+                <span class="court-summary-title"><strong>${title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
+                <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
+                <span class="court-summary-detail" aria-hidden="true">상세${renderUIIcon('chevron-right')}</span>
+            </span>
+            ${court.active.length ? `<span id="summary-active-${court.id}" class="court-summary-players">${renderCourtSummaryTeams(court.active)}</span>` : ''}
+            ${court.next.length ? `<span id="summary-next-${court.id}" class="court-summary-players court-summary-next">
+                <span class="court-summary-next-heading"><strong>다음 대기</strong>${waitNote ? `<span class="court-summary-wait-note" title="${waitNote}">다른 코트 경기 종료 후 시작</span>` : ''}</span>
+                ${renderCourtSummaryTeams(court.next)}</span>` : ''}
+        </button>
+        <div class="court-summary-controls" role="group" aria-label="${title}">
+            ${mainBtnHTML || `<button type="button" class="btn btn-outline" onclick="focusStagingPanel()" aria-label="${title} 대기 코트에서 편성" aria-controls="stagingPanel" aria-haspopup="dialog">대기 코트에서 편성</button>`}
+        </div>
+    </div>`;
 }
 
 function openCourtDetail(id) {

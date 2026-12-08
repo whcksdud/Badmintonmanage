@@ -69,7 +69,9 @@ function selectCourtOrderPosition(id) {
 }
 
 function handleCourtOrderKey(event, id) {
-    const rowStep = isWaitingCourt(courts.find(court => court.id === id)) ? 1 : 3;
+    const rowStep = isWaitingCourt(courts.find(court => court.id === id))
+        ? 1
+        : Number(getComputedStyle(document.getElementById('courtGrid')).getPropertyValue('--court-columns'));
     const offset = {ArrowUp:-rowStep, ArrowLeft:-1, ArrowDown:rowStep, ArrowRight:1}[event.key];
     if(!offset) return;
     event.preventDefault();

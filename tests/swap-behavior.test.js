@@ -38,7 +38,7 @@ test('화면 탭은 코트 추가와 선수 등록 버튼을 전환한다', () =
 });
 
 if (html.includes('>F조</option>') || appSource.includes('const tiers = ["F조"') || !['pTier','memberTier'].every(field => html.includes(`id="${field}-1" value="1" checked`))) throw new Error('F조가 제거되지 않았거나 E조가 기본 급수로 설정되지 않았습니다.');
-if (!serviceWorker.includes('app-v259') || !serviceWorker.includes('runtime-v259') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
+if (!serviceWorker.includes('app-v265') || !serviceWorker.includes('runtime-v265') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
 
 function createPlayers() {
     return Array.from({ length: 13 }, (_, index) => ({
@@ -661,6 +661,7 @@ function assertInRuntime(context, assertion, message) {
     vm.runInContext('closeSwapModal(); courts[1].next[0] = players[0]; render()', context);
     let courtHtml = context.__elements.get('courtGrid').innerHTML;
     if(!courtHtml.includes('비어 있음') || !courtHtml.includes('경기 종료 · 다음 경기 대기') || !courtHtml.includes('선수01 (현재 1번 코트) 경기 종료 후 시작할 수 있습니다.')) throw new Error('코트 상태 또는 다음 경기 대기 사유가 표시되지 않았습니다.');
+    assert.match(courtHtml, /<div class="next-section"[^>]*>\s*<p class="court-wait-note">[^\n]+<\/p>\s*<div class="next-heading">/);
     vm.runInContext('completeGame(2)', context);
     courtHtml = context.__elements.get('courtGrid').innerHTML;
     if(!/onclick="endGame\(2\)" disabled>다른 코트 종료 대기/.test(courtHtml)) throw new Error('다른 코트의 종료를 기다리는 시작 버튼이 비활성화되지 않았습니다.');
@@ -671,6 +672,7 @@ function assertInRuntime(context, assertion, message) {
     vm.runInContext('completeGame(1)', context);
     courtHtml = context.__elements.get('courtGrid').innerHTML;
     if(!courtHtml.includes('시작 가능') || /onclick="endGame\(2\)" disabled/.test(courtHtml)) throw new Error('다른 코트 경기 종료 후 시작 상태가 갱신되지 않았습니다.');
+    assert.doesNotMatch(courtHtml, /class="court-wait-note"/);
 
     vm.runInContext('players[0].matchingOffset=4; toggleRosterActionSheet(1)', context);
     if(context.__elements.get('rosterActionSheet').innerHTML.includes('매칭 기준')) throw new Error('매칭 보정값이 있어도 선수 관리 영역에는 중복 정보를 표시하지 않아야 합니다.');
