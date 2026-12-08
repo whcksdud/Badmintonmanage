@@ -269,7 +269,9 @@ function closeTransferModal() {
     document.getElementById('transferModal').style.display = 'none';
     const sourceId = transferSourceCourtId;
     transferSourceCourtId = null;
-    if(sourceId !== null) getCourtActionControl(`transfer-next-${sourceId}`)?.focus({preventScroll:true});
+    if(sourceId === null) return;
+    if(isWaitingCourt(courts.find(court => court.id === sourceId))) focusStagingAssignment();
+    else getCourtActionControl(`transfer-next-${sourceId}`)?.focus({preventScroll:true});
 }
 
 function confirmTransferNext() {
@@ -287,8 +289,8 @@ function confirmTransferNext() {
         : `${courtLabel(source.id)} ${swap ? '↔' : '→'} ${courtLabel(target.id)} 예약 코트 변경`;
     if(!saveAction(action)) return;
     render(); closeTransferModal();
-    if(!source.next.length) {
-        getCourtActionControl(fromStaging ? 'stagingAutoMatch' : `staging-link-${source.id}`)?.focus({preventScroll:true});
+    if(!fromStaging && !source.next.length) {
+        getCourtActionControl(`staging-link-${source.id}`)?.focus({preventScroll:true});
     }
     if(fromStaging) {
         showToast(`${courtLabel(target.id)}의 다음 대기에 배정했습니다.${swap ? ' 기존 예약은 대기 코트로 이동했습니다.' : ''}`);
@@ -338,7 +340,7 @@ function openSwap(cId, area, idx) {
 
     swapTarget = {cId, area, idx, playerId:court[area][idx].id};
     renderSwapList();
-    if(isWaitingCourt(court) && usesStagingSheet()) {
+    if(isWaitingCourt(court)) {
         document.getElementById('swapCloseButton').focus({preventScroll:true});
     }
 }
@@ -427,7 +429,7 @@ function doSwap(pId) {
 
 function closeSwapModal() {
     document.getElementById('swapModal').style.display='none';
-    if(swapTarget && usesStagingSheet() && isWaitingCourt(courts.find(court => court.id === swapTarget.cId))) {
+    if(swapTarget && isWaitingCourt(courts.find(court => court.id === swapTarget.cId))) {
         document.getElementById('stagingAutoMatch').focus({preventScroll:true});
     }
     swapTarget = null;

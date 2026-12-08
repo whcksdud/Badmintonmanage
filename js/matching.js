@@ -66,11 +66,6 @@ function matchStagingCourt() {
     autoComposeMatch(draftStagingCourt(getStagingMatchType()));
 }
 
-function focusFirstStagedTeam() {
-    const first = getCourtsInDisplayOrder().find(court => isWaitingCourt(court) && court.next.length);
-    if(first) document.getElementById(`transfer-next-${first.id}`)?.focus();
-}
-
 function autoComposeMatch(court) {
     if(court.next.length > 0) return showToast("이미 다음 경기가 예약되어 있습니다.");
 
@@ -102,7 +97,7 @@ function autoComposeMatch(court) {
 
     const selected = selectMatchPlayers(genderPool, type, court.id);
     if(commitMatch(court, selected, 'next') && isWaitingCourt(court)) {
-        focusFirstStagedTeam();
+        focusStagingAssignment();
     }
 }
 
@@ -211,7 +206,7 @@ function openManualMatch(cId) {
     manualSelected.clear();
     renderManualList();
     document.getElementById('manualModal').style.display = 'flex';
-    if(manualStagingType !== null && usesStagingSheet()) {
+    if(manualStagingType !== null) {
         const firstPlayer = document.getElementById('manualList').querySelector?.('button');
         (firstPlayer ?? document.getElementById('manualCancelButton')).focus({preventScroll:true});
     }
@@ -293,12 +288,12 @@ function confirmManualMatch() {
 
     const saved = commitMatch(court, selectedPlayers, targetArea);
     closeManualModal();
-    if(saved && isWaitingCourt(court)) focusFirstStagedTeam();
+    if(saved && isWaitingCourt(court)) focusStagingAssignment();
 }
 
 function closeManualModal() {
     document.getElementById('manualModal').style.display='none';
-    if(manualStagingType !== null && usesStagingSheet()) {
+    if(manualStagingType !== null) {
         document.getElementById('stagingManualMatch').focus({preventScroll:true});
     }
     manualTargetCId = null;

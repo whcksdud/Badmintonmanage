@@ -33,6 +33,8 @@ let statsPlayerId = null;
 let statsView = 'overall';
 let selectedRosterPlayerId = null;
 let waitingRoomCollapsed = false;
+// undefined allows the default selection, while null records a deliberate deselection.
+let selectedStagingCourtId;
 let transferSourceCourtId = null;
 let deferredInstallPrompt = null;
 let editMemberId = null;
@@ -81,7 +83,6 @@ document.addEventListener('click', handleHeaderActionsOutside);
 document.addEventListener('keydown', handleHeaderActionsKey);
 window.addEventListener('resize', () => {
     closeHeaderActions();
-    if(!usesStagingSheet() && stagingReturnFocus) setStagingPanelOpen(false, false);
     fitCourtGrid();
 });
 if(typeof ResizeObserver === 'function') {

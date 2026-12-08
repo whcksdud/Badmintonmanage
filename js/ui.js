@@ -3,7 +3,6 @@
 let headerActionsOpen = false;
 let courtDetailId = null;
 let confirmTrigger = null;
-let stagingReturnFocus = null;
 const reserveTypeNames = {A:'자율', M:'남복', F:'여복', X:'혼복'};
 
 function closeHeaderActions(restoreFocus = false) {
@@ -89,7 +88,6 @@ function setFormChoice(fieldId, value, options) {
 
 function setMobileView(view) {
     cancelCourtHold();
-    clearCourtOrderSelection();
     closeHeaderActions();
     closeReserveTypeMenu();
     const showWaitingRoom = view === 'waiting';
@@ -111,7 +109,7 @@ function setMobileView(view) {
     if (!showWaitingRoom) {
         if(selectedRosterPlayerId !== null) closeRosterActionSheet();
         fitCourtGrid();
-    } else setStagingPanelOpen(false, false);
+    }
 
     if (showWaitingRoom && waitingRoomCollapsed) {
         waitingRoomCollapsed = false;
@@ -360,55 +358,28 @@ function renderRoster() {
     renderRosterActionSheet();
 }
 
-function usesStagingSheet() {
-    return window.matchMedia('(width < 1000px)').matches;
-}
-
-function setStagingPanelOpen(open, restoreFocus = true) {
-    const panel = document.getElementById('stagingPanel');
-    const toggle = document.getElementById('stagingToggle');
-    const showSheet = open && usesStagingSheet();
-    panel.classList.toggle('is-open', showSheet);
-    toggle.setAttribute('aria-expanded', String(showSheet));
-    document.getElementById('stagingBackdrop').hidden = !showSheet;
-
-    const pageHeader = document.querySelector?.('.header');
-    if(pageHeader) pageHeader.inert = showSheet;
-    document.getElementById('courtBoard').inert = showSheet;
-    toggle.inert = showSheet;
-    if(showSheet) {
-        const trigger = document.activeElement;
-        if(!panel.contains(trigger)) stagingReturnFocus = trigger?.matches('button') ? trigger : toggle;
-        panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-modal', 'true');
-        document.getElementById('stagingClose').focus({preventScroll:true});
-    } else {
-        panel.removeAttribute?.('role');
-        panel.removeAttribute?.('aria-modal');
-        closeReserveTypeMenu();
-        if(restoreFocus && stagingReturnFocus) {
-            const trigger = stagingReturnFocus.isConnected ? stagingReturnFocus : toggle;
-            trigger.focus({preventScroll:true});
-        }
-        stagingReturnFocus = null;
-    }
-}
-
-function handleStagingPanelKey(event) {
-    if(!usesStagingSheet()) return;
-    if(event.key === 'Escape') {
-        event.stopPropagation();
-        if(document.getElementById('reserve-type-menu').hidden === false) closeReserveTypeMenu(true);
-        else setStagingPanelOpen(false);
-        return;
-    }
-    trapDialogTab(event);
-}
-
 function focusStagingPanel() {
     if(courtDetailId !== null) closeCourtDetail(false);
-    if(usesStagingSheet()) setStagingPanelOpen(true);
-    else document.getElementById('stagingTitle').focus();
+    document.getElementById('stagingTitle').focus({preventScroll:true});
+}
+
+function toggleStagingCourtSelection(id) {
+    const wasSelected = selectedStagingCourtId === id;
+    if(selectedStagingCourtId != null) {
+        document.getElementById(`staging-select-${selectedStagingCourtId}`)?.setAttribute('aria-pressed', 'false');
+    }
+    selectedStagingCourtId = wasSelected ? null : id;
+    if(!wasSelected) document.getElementById(`staging-select-${id}`)?.setAttribute('aria-pressed', 'true');
+    document.getElementById('stagingAssign').disabled = wasSelected;
+}
+
+function assignSelectedStagingCourt() {
+    if(selectedStagingCourtId != null) openTransferNext(selectedStagingCourtId);
+}
+
+function focusStagingAssignment() {
+    const assign = document.getElementById('stagingAssign');
+    (assign.disabled ? document.getElementById('stagingAutoMatch') : assign).focus({preventScroll:true});
 }
 
 function fitCourtGrid() {
@@ -436,7 +407,6 @@ function fitCourtGrid() {
 
 function render() {
     cancelCourtHold();
-    clearCourtOrderSelection();
     closeReserveTypeMenu();
     if(document.getElementById('membersModal').style.display === 'flex') renderMembers();
     document.getElementById('storageError').innerText = storageError;
@@ -445,16 +415,19 @@ function render() {
     const orderedCourts = getCourtsInDisplayOrder();
     const stagingCourts = orderedCourts.filter(court => isWaitingCourt(court) && court.next.length);
     const regularCourts = orderedCourts.filter(court => !isWaitingCourt(court));
+    if(!stagingCourts.length) {
+        selectedStagingCourtId = undefined;
+    } else if(selectedStagingCourtId !== null && !stagingCourts.some(court => court.id === selectedStagingCourtId)) {
+        selectedStagingCourtId = stagingCourts[0].id;
+    }
+    document.getElementById('stagingAssign').disabled = selectedStagingCourtId == null;
     document.getElementById('mobileCourtCount').innerText = regularCourts.length;
     document.getElementById('mobileRosterCount').innerText = players.length;
     renderRoster();
 
-    const readyCount = stagingCourts.length;
-    ['stagingReadyCount', 'stagingSheetCount'].forEach(id => {
-        const label = document.getElementById(id);
-        label.hidden = readyCount === 0;
-        label.innerText = `편성 ${readyCount}팀`;
-    });
+    const readyCount = document.getElementById('stagingReadyCount');
+    readyCount.hidden = stagingCourts.length === 0;
+    readyCount.innerText = `편성 ${stagingCourts.length}팀`;
     document.getElementById('stagingCourtList').innerHTML = stagingCourts.length
         ? stagingCourts.map(renderWaitingCourt).join('')
         : '<p class="staging-empty">편성된 다음 경기가 없습니다.</p>';
@@ -469,6 +442,7 @@ function render() {
 function renderRegularCourt(c, detail = false) {
     const title = courtTitle(c.id);
     const prefix = detail ? 'detail-' : '';
+    const orderKeys = detail ? '' : renderCourtOrderKeys(c.id);
     const hasActive = c.active.length > 0;
     const hasNext = c.next.length > 0;
     const actionLocked = isCourtActionLocked(c.id);
@@ -494,14 +468,13 @@ function renderRegularCourt(c, detail = false) {
     <div id="${prefix}court-card-${c.id}" class="court-card" data-court-id="${c.id}">
         ${detail ? '' : renderCourtSummary(c, title, stateLabel, stateColor, waitNote, mainBtnHTML)}
         <div class="cc-header">
-            <div class="court-heading">
+            <div class="court-heading"${orderKeys ? ` id="court-heading-${c.id}" role="group" aria-label="${title}" tabindex="0" ${orderKeys}` : ''}>
                 <span class="court-title">${title}</span>
                 <span class="court-live-state">${stateLabel} <span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
                 <span id="${prefix}timer-${c.id}" class="timer-badge" style="display:${hasActive && c.startTime ? 'inline-flex' : 'none'}">${hasActive && c.startTime ? formatElapsedTime(c.startTime) : '00:00'}</span>
             </div>
             <div class="cc-actions">
-                ${detail ? '' : renderCourtOrderHandle(c.id, title)}
-                <button type="button" class="court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제">${renderUIIcon('trash')}</button>
+                <button type="button" class="court-dismiss court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
             </div>
         </div>
         <div class="game-section">
@@ -513,7 +486,7 @@ function renderRegularCourt(c, detail = false) {
                 <span class="section-label">다음 대기${hasNext ? '<span class="status-dot" aria-hidden="true"></span>' : ''}</span>
                 ${hasNext ? `<div class="next-actions">
                     <button id="${prefix}transfer-next-${c.id}" type="button" class="next-icon-button" onclick="openTransferNext(${c.id})" aria-label="${title} 코트 변경" title="코트 변경">${renderUIIcon('swap')}</button>
-                    <button type="button" class="next-icon-button next-cancel" onclick="confirmCancelNext(${c.id})" aria-label="${title} 예약 취소" title="예약 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('cancel')}</button>
+                    <button type="button" class="next-icon-button court-dismiss" onclick="confirmCancelNext(${c.id})" aria-label="${title} 예약 취소" title="예약 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
                 </div>` : `<button id="${prefix}staging-link-${c.id}" type="button" class="btn-text staging-link" onclick="focusStagingPanel()" aria-controls="stagingPanel">대기 코트에서 편성${renderUIIcon('chevron-right')}</button>`}
             </div>
             ${nextHTML}
@@ -546,7 +519,7 @@ function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, main
     return `<div class="court-summary">
         <button id="court-summary-${court.id}" type="button" class="court-summary-button"
             aria-label="${title} 상세" aria-describedby="${descriptions.join(' ')}" aria-haspopup="dialog" aria-controls="courtDetailModal"
-            onclick="openCourtDetail(${court.id})" onkeydown="handleCourtOrderKey(event, ${court.id})">
+            onclick="openCourtDetail(${court.id})" ${renderCourtOrderKeys(court.id)}>
             <span class="court-summary-heading">
                 <span class="court-summary-title"><strong>${title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
                 <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
@@ -558,7 +531,7 @@ function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, main
                 ${renderCourtSummaryTeams(court.next)}</span>` : ''}
         </button>
         <div class="court-summary-controls" role="group" aria-label="${title}">
-            ${mainBtnHTML || `<button type="button" class="btn btn-outline" onclick="focusStagingPanel()" aria-label="${title} 대기 코트에서 편성" aria-controls="stagingPanel" aria-haspopup="dialog">대기 코트에서 편성</button>`}
+            ${mainBtnHTML || `<button type="button" class="btn btn-outline" onclick="focusStagingPanel()" aria-label="${title} 대기 코트에서 편성" aria-controls="stagingPanel">대기 코트에서 편성</button>`}
         </div>
     </div>`;
 }
@@ -614,17 +587,13 @@ function renderWaitingCourt(court) {
     const title = courtTitle(court.id);
     return `<div class="court-card staging-court-card" data-court-id="${court.id}">
         <div class="cc-header">
-            <div class="court-heading"><span class="court-title">${title}</span></div>
-            ${renderCourtOrderHandle(court.id, title)}
+            <button id="staging-select-${court.id}" type="button" class="court-heading staging-card-select" aria-pressed="${court.id === selectedStagingCourtId}" onclick="toggleStagingCourtSelection(${court.id})" ${renderCourtOrderKeys(court.id)}>
+                <span class="staging-selection-mark" aria-hidden="true"></span><span class="court-title">${title}</span>
+            </button>
+            <button type="button" class="court-dismiss staging-card-cancel" onclick="delCourt(${court.id})" aria-label="${title} 편성 취소" title="편성 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
         </div>
         <div class="game-section">
             ${renderMatchTeams(court, 'next')}
-        </div>
-        <div class="next-section">
-            <div class="reservation-actions">
-                <button id="transfer-next-${court.id}" type="button" class="btn btn-primary" onclick="openTransferNext(${court.id})">코트 배정</button>
-                <button type="button" class="btn btn-outline" onclick="delCourt(${court.id})" aria-haspopup="dialog" aria-controls="confirmModal">편성 취소</button>
-            </div>
         </div>
     </div>`;
 }

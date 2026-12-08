@@ -35,7 +35,6 @@
     <symbol id="icon-restore" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3V7Z"/><path d="M12 17v-6m-3 3 3-3 3 3"/></symbol>
     <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 5-5 5 5 5M4 10h9a6 6 0 0 1 6 6v3"/></symbol>
     <symbol id="icon-swap" viewBox="0 0 24 24"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></symbol>
-    <symbol id="icon-grip" viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/></symbol>
     <symbol id="icon-warning" viewBox="0 0 24 24"><path d="M10.3 4.2 2.8 18a2 2 0 0 0 1.8 3h14.8a2 2 0 0 0 1.8-3L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
     <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
     <symbol id="icon-bolt" viewBox="0 0 24 24"><path d="m13 2-8 12h7l-1 8 8-12h-7l1-8Z"/></symbol>
@@ -46,7 +45,6 @@
     <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
     <symbol id="icon-rest" viewBox="0 0 24 24"><path d="M9 7v10M15 7v10"/></symbol>
     <symbol id="icon-resume" viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></symbol>
-    <symbol id="icon-cancel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
     <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m13.5 8.5 3 3"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
     <symbol id="icon-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.8" fill="currentColor" stroke="none"/></symbol>
@@ -106,20 +104,13 @@
 
     <!-- 코트 영역 -->
     <div id="courtArea" class="court-area" role="tabpanel" aria-labelledby="mobileCourtsTab">
-        <button id="stagingToggle" class="staging-toggle" type="button" aria-expanded="false" aria-controls="stagingPanel" aria-haspopup="dialog" onclick="setStagingPanelOpen(true)">
-            <svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg>
-            <span>대기 코트</span><span id="stagingReadyCount" class="staging-ready-count" hidden></span>
-            <svg class="ui-icon staging-chevron" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
-        </button>
-        <div id="stagingBackdrop" class="staging-backdrop" aria-hidden="true" onclick="setStagingPanelOpen(false)" hidden></div>
-        <aside id="stagingPanel" class="staging-panel" aria-labelledby="stagingTitle" onkeydown="handleStagingPanelKey(event)">
+        <aside id="stagingPanel" class="staging-panel" aria-labelledby="stagingTitle">
             <div class="staging-header">
                 <div class="staging-heading">
                     <h2 id="stagingTitle" tabindex="-1">대기 코트</h2>
-                    <span id="stagingSheetCount" class="staging-ready-count" hidden></span>
-                    <button id="stagingClose" class="staging-close btn btn-outline" type="button" aria-label="대기 코트 닫기" onclick="setStagingPanelOpen(false)"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"></use></svg></button>
+                    <span id="stagingReadyCount" class="staging-ready-count" hidden></span>
                 </div>
-                <div id="stagingCompose" class="reservation-actions staging-compose" role="group" aria-label="대기 코트 편성">
+                <div id="stagingCompose" class="staging-compose" role="group" aria-label="대기 코트 편성 및 배정">
                     <div class="reserve-split" onkeydown="handleReserveTypeKey(event)">
                         <input id="stagingMatchType" type="hidden" value="A">
                         <div class="reserve-split-control">
@@ -134,6 +125,7 @@
                         </div>
                     </div>
                     <button id="stagingManualMatch" type="button" class="btn btn-outline" onclick="openManualMatch()" aria-haspopup="dialog" aria-controls="manualModal">수동</button>
+                    <button id="stagingAssign" type="button" class="btn btn-primary" onclick="assignSelectedStagingCourt()" aria-haspopup="dialog" aria-controls="transferModal" disabled>코트 배정</button>
                 </div>
             </div>
             <div id="stagingContent" class="staging-content">
@@ -148,9 +140,7 @@
 
 
 <div id="toast">알림 메시지</div>
-<div id="courtDragPreview" class="court-drag-preview" aria-hidden="true" hidden>
-    <svg class="ui-icon"><use href="#icon-grip"></use></svg><span id="courtDragPreviewName"></span>
-</div>
+<div id="courtDragPreview" class="court-drag-preview" aria-hidden="true" hidden></div>
 <div id="courtOrderStatus" class="sr-only" role="status"></div>
 <input type="file" id="fileInput" style="display:none" onchange="importData(this)">
 
@@ -459,7 +449,7 @@
         <details class="help-section">
             <summary><svg class="ui-icon" aria-hidden="true"><use href="#icon-shuttle"></use></svg><span>코트 운영</span><svg class="ui-icon help-chevron" aria-hidden="true"><use href="#icon-chevron-right"></use></svg></summary>
             <dl class="help-topics">
-                <div><dt>코트 추가·배정</dt><dd>상단 <strong>코트 추가</strong>(모바일 <strong>+</strong>)로 일반 코트를 추가하세요. 코트는 한 줄에 최대 3개씩 놓입니다. 작은 카드에서는 코트를 눌러 경기와 예약을 관리할 수 있습니다. 오른쪽 대기 코트 패널(모바일은 코트판 위 <strong>대기 코트</strong> 버튼)에서 <strong>자동 편성</strong> 또는 <strong>수동</strong>으로 선수 4명을 편성한 뒤 <strong>코트 배정</strong>을 누르세요. 팀은 선택한 코트의 다음 대기에 들어갑니다. 빈 코트에서는 <strong>경기 시작 · 선수 입장</strong>을 눌러 시작하세요. 대상에 이미 예약이 있으면 기존 팀은 대기 코트로 옮겨집니다. 카드를 길게 누른 채 같은 영역의 다른 카드로 끌어 놓으면 순서가 저장됩니다.</dd></div>
+                <div><dt>코트 추가·배정</dt><dd>상단 <strong>코트 추가</strong>(모바일 <strong>+</strong>)로 일반 코트를 추가하세요. 코트는 한 줄에 최대 3개씩 놓입니다. 작은 카드에서는 코트를 눌러 경기와 예약을 관리할 수 있습니다. <strong>대기 코트</strong>에서 <strong>자동 편성</strong> 또는 <strong>수동</strong>으로 선수 4명을 편성하세요. 배정할 팀의 카드를 선택한 뒤 대기 코트 상단의 <strong>코트 배정</strong>을 누르세요. 팀은 선택한 코트의 다음 대기에 들어갑니다. 빈 코트에서는 <strong>경기 시작 · 선수 입장</strong>을 눌러 시작하세요. 대상에 이미 예약이 있으면 기존 팀은 대기 코트로 옮겨집니다. 카드를 길게 누른 채 같은 영역의 다른 카드로 끌어 놓으면 순서가 저장됩니다. 키보드로는 카드 제목에 초점을 두고 방향키를 누르세요.</dd></div>
                 <div><dt>자동·수동 편성</dt><dd>대기 코트의 <strong>자동 편성</strong>은 대기 중인 선수를 먼저 선택하고 부족한 자리는 게임 중인 선수로 채웁니다. <strong>수동</strong>으로도 게임 중인 선수를 고를 수 있습니다. VS 양쪽이 각각 한 팀입니다.</dd></div>
                 <div><dt>선수 교체</dt><dd>코트에 배치된 선수를 누르면 교체할 수 있습니다. 다음 대기의 교체 후보에는 게임 중인 선수도 포함됩니다.</dd></div>
                 <div><dt>팀 변경</dt><dd>코트의 선수를 누른 뒤 <strong>팀 변경</strong>에서 상대 팀 선수를 선택하면 두 선수의 자리를 바꿉니다. 현재 경기와 다음 대기 모두 가능하며, 혼복 코트에서는 같은 성별끼리 바꿉니다.</dd></div>
