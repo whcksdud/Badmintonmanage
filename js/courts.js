@@ -37,9 +37,10 @@ function delCourt(id) {
     const court = courts.find(candidate => candidate.id === id);
     if(!court) return;
     const waiting = isWaitingCourt(court);
+    const title = `${courtLabel(id)} ${waiting ? '편성 취소' : '삭제'}`;
     const message = waiting
-        ? `${courtLabel(id)} 편성을 취소하시겠습니까?`
-        : '이 코트를 삭제하시겠습니까?\n(배정된 선수들은 대기실로 이동합니다)';
+        ? `${courtLabel(id)} 편성을 취소하시겠습니까?\n선수들의 다음 경기 배정이 해제됩니다.`
+        : `${courtLabel(id)}를 삭제하시겠습니까?\n현재 경기와 다음 대기 배정이 해제됩니다.${court.active.length ? ' 진행 중인 경기는 종료 기록에 남지 않습니다.' : ''}`;
     showConfirmModal(message, () => {
         const current = courts.find(candidate => candidate.id === id);
         if(!current) return;
@@ -51,12 +52,7 @@ function delCourt(id) {
         render();
         if(waiting) document.getElementById('stagingAutoMatch')?.focus({preventScroll:true});
         showToast(waiting ? '편성을 취소했습니다.' : '코트가 삭제되었습니다.');
-    });
-}
-
-function getPlayingCourtLabel(playerId) {
-    const court = courts.find(c => c.active.some(player => player.id === playerId));
-    return court ? `현재 ${courtLabel(court.id)}` : '';
+    }, {title, action:waiting ? '편성 취소' : '코트 삭제'});
 }
 
 function isCourtActionLocked(cId) {
@@ -119,7 +115,7 @@ function completeGame(cId) {
     if(!court || isWaitingCourt(court)) return;
     const now = Date.now();
     const hadActiveGame = court.active.length > 0;
-    const successionBlockers = court.next.filter(player => isPlayerPlayingOutsideCourt(player.id, cId));
+    const successionBlockers = getCourtStartBlockers(court.next, cId);
     const affectedPlayerIds = [...court.active, ...court.next].map(p => p.id);
 
     if(court.active.length > 0) {
@@ -161,16 +157,17 @@ function completeGame(cId) {
     render();
 
     if(successionBlockers.length > 0) {
-        const blockerNames = successionBlockers.map(player => player.name).join(', ');
         const prefix = hadActiveGame ? '게임 종료 · 승계 불가' : '게임 시작 불가';
-        showToast(`${prefix}: ${blockerNames} 선수가 아직 다른 코트에서 게임 중입니다.`);
+        showToast(`${prefix} · ${describeCourtStartBlockers(successionBlockers)}`);
     }
 }
 
 function confirmCancelNext(cId) {
     const court = courts.find(candidate => candidate.id === cId);
     if(!court?.next.length) return;
-    showConfirmModal(`${courtLabel(cId)}의 다음 경기 예약을 취소하시겠습니까?`, () => cancelNext(cId));
+    const label = courtLabel(cId);
+    showConfirmModal(`${label}의 다음 경기 예약을 취소하시겠습니까?\n다음 팀의 예약만 해제됩니다.`, () => cancelNext(cId),
+        {title:`${label} 다음 예약 취소`, action:'예약 취소'});
 }
 
 function cancelNext(cId) {
@@ -220,6 +217,7 @@ function openTransferNext(cId) {
         <input type="radio" name="transferCourt" id="transfer-court-${court.id}" value="${court.id}" onchange="document.getElementById('transferCourtSelect').value=this.value; updateTransferNextPreview()">
         <strong>${courtLabel(court.id)}</strong>
         <span id="transfer-state-${court.id}" class="transfer-note"></span>
+        <span id="transfer-blocked-${court.id}" class="transfer-blocked" hidden>다른 코트 종료 대기</span>
     </label>`).join('');
     updateTransferNextPreview();
     document.getElementById('transferModal').style.display = 'flex';
@@ -247,6 +245,7 @@ function updateTransferNextPreview() {
         radio.checked = court.id === target.id;
         document.getElementById(`transfer-state-${court.id}`).innerText = court.next.length ? '예약 있음'
             : court.active.length ? '예약 없음' : '빈 코트';
+        document.getElementById(`transfer-blocked-${court.id}`).hidden = isWaitingCourt(court) || !getCourtStartBlockers(source.next, court.id).length;
     }
 
     const destination = courtLabel(target.id);
@@ -254,6 +253,13 @@ function updateTransferNextPreview() {
     const sourceLocation = `${courtLabel(source.id)}${fromStaging ? '' : ' · 다음 대기'}`;
     document.getElementById('transferSourceName').innerText = sourceLocation;
     document.getElementById('transferResult').innerText = toStaging ? `${destination} · 편성` : '다음 대기';
+    const startNote = document.getElementById('transferStartNote');
+    const blockers = toStaging ? [] : getCourtStartBlockers(source.next, target.id);
+    startNote.hidden = toStaging;
+    startNote.classList.toggle('is-blocked', blockers.length > 0);
+    startNote.innerText = blockers.length
+        ? `${target.active.length ? '이 코트의 현재 경기와 ' : ''}${describeCourtStartBlockers(blockers)}`
+        : target.active.length ? '이 코트의 현재 경기 종료 후 시작 가능' : '배정 후 시작 가능';
     document.getElementById('transferSwap').hidden = !target.next.length;
     if(target.next.length) {
         document.getElementById('transferSwapFrom').innerText = toStaging ? `${destination} · 기존 편성` : '기존 대기';
@@ -304,8 +310,16 @@ function isPlayerInCourtArea(playerId, area) {
     return courts.some(court => court[area].some(player => player.id === playerId));
 }
 
-function isPlayerPlayingOutsideCourt(playerId, courtId) {
-    return courts.some(court => court.id !== courtId && court.active.some(player => player.id === playerId));
+function getCourtStartBlockers(lineup, targetCourtId) {
+    return courts.flatMap(court => {
+        if(court.id === targetCourtId || !court.active.length) return [];
+        const names = lineup.filter(player => court.active.some(active => active.id === player.id)).map(player => player.name);
+        return names.length ? [{courtId:court.id, names}] : [];
+    });
+}
+
+function describeCourtStartBlockers(blockers) {
+    return blockers.map(({courtId, names}) => `${courtLabel(courtId)}의 ${names.join('·')}`).join(', ') + ' 경기 종료 후 시작';
 }
 
 function syncPlayerAssignmentStatus(playerId, fallbackStatus = null) {
@@ -339,6 +353,7 @@ function openSwap(cId, area, idx) {
     if(!court || !court[area] || !court[area][idx]) return;
 
     swapTarget = {cId, area, idx, playerId:court[area][idx].id};
+    document.getElementById('swapRestPlayer').checked = false;
     renderSwapList();
     if(isWaitingCourt(court)) {
         document.getElementById('swapCloseButton').focus({preventScroll:true});
@@ -353,6 +368,8 @@ function renderSwapList() {
     if(!match || !match[swapTarget.idx] || match[swapTarget.idx].id !== swapTarget.playerId) return closeSwapModal();
     const selected = match[swapTarget.idx];
     const allowPlayingPlayers = swapTarget.area === 'next';
+    document.getElementById('swapRestField').hidden = !allowPlayingPlayers || isPlayerInCourtArea(selected.id, 'active');
+    document.getElementById('swapRestLabel').innerText = `교체 후 ${selected.name} 선수 휴식`;
     const details = isWaitingCourt(court)
         ? `${selected.gender === 'M' ? '남성' : '여성'} · ${tiers[selected.tier]} · ${courtLabel(court.id)}`
         : `${courtLabel(court.id)} ${allowPlayingPlayers ? '다음 대기' : '현재 경기'}`;
@@ -412,19 +429,24 @@ function doSwap(pId) {
     if(!swapTarget) return;
     const c = courts.find(x=>x.id===swapTarget.cId);
     const replacement = players.find(x=>x.id===pId);
-    if(!c || !replacement || !c[swapTarget.area] || !c[swapTarget.area][swapTarget.idx]) return closeSwapModal();
+    const oldP = c?.[swapTarget.area]?.[swapTarget.idx];
+    if(!replacement || oldP?.id !== swapTarget.playerId) return closeSwapModal();
 
     const replacementIsPlaying = isPlayerInCourtArea(pId, 'active');
     if(swapTarget.area !== 'next' && replacementIsPlaying) return showToast('게임 중인 선수는 다음 대기에만 넣을 수 있습니다.');
     if(isPlayerInCourtArea(pId, 'next')) return showToast('이미 다음 대기에 배정된 선수입니다.');
+    if(!replacementIsPlaying && replacement.status !== 'waiting') return showToast('현재 교체할 수 없는 선수입니다.');
 
-    const oldP = c[swapTarget.area][swapTarget.idx];
+    const restAfterSwap = swapTarget.area === 'next' && document.getElementById('swapRestPlayer').checked &&
+        !isPlayerInCourtArea(oldP.id, 'active');
     c[swapTarget.area][swapTarget.idx] = replacement;
-    syncPlayerAssignmentStatus(oldP.id, 'waiting');
+    syncPlayerAssignmentStatus(oldP.id, restAfterSwap ? 'resting' : 'waiting');
     syncPlayerAssignmentStatus(pId);
-    if(!saveAction(`${courtLabel(c.id)} ${oldP.name} → ${replacement.name} 선수 교체`)) return;
+    if(!saveAction(`${courtLabel(c.id)} ${oldP.name} → ${replacement.name} 선수 교체${restAfterSwap ? ' · 휴식' : ''}`)) return;
     closeSwapModal(); render();
-    showToast(replacementIsPlaying ? '교체 완료 · 현재 게임 중인 선수입니다.' : '교체 완료');
+    const restNote = restAfterSwap ? ` · ${oldP.name} 선수 휴식` : '';
+    const playingNote = replacementIsPlaying ? ` · ${replacement.name} 선수는 현재 게임 중` : '';
+    showToast(`교체 완료${restNote}${playingNote}`);
 }
 
 function closeSwapModal() {

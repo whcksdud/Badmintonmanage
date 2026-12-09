@@ -192,6 +192,8 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
         ['badminton-manager-runtime-v283', new Map()],
         ['badminton-manager-app-v284', new Map([[new URL('./css/style.css', base).href, new Response('desktop staging cards with wider icon buttons')]])],
         ['badminton-manager-runtime-v284', new Map()],
+        ['badminton-manager-app-v285', new Map([[new URL('./css/style.css', base).href, new Response('court summaries with hidden desktop game controls')]])],
+        ['badminton-manager-runtime-v285', new Map()],
         ['unrelated-app-cache', new Map()]
     ]);
     let online = true;

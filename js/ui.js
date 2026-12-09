@@ -127,8 +127,10 @@ function handleWorkspaceTabKey(event) {
     document.getElementById(showWaiting ? 'mobileWaitingTab' : 'mobileCourtsTab').focus({preventScroll:true});
 }
 
-function showConfirmModal(msg, callback) {
+function showConfirmModal(msg, callback, {title = '확인', action = '실행'} = {}) {
     confirmTrigger = document.activeElement;
+    document.getElementById('confirmTitle').innerText = title;
+    document.getElementById('confirmActionButton').innerText = action;
     document.getElementById('confirmMsg').innerText = msg;
     onConfirmAction = callback;
     document.getElementById('confirmModal').style.display = 'flex';
@@ -275,14 +277,16 @@ function renderRosterActionSheet() {
     document.getElementById('toast').classList.add('roster-sheet-open');
 }
 
-function renderRosterSummary(player, timerPrefix = '', status = player.status, showLocation = true) {
+function renderRosterSummary(player, timerPrefix = '', status = player.status) {
     const safePlayerName = escapeHTML(player.name);
     const partner = getTournamentPartner(player);
     const statusLabels = {waiting:'대기 중', reserved:'예약됨', playing:'게임 중', resting:'휴식 중'};
-    const locations = courts.flatMap(court => [
-        court.active.some(p => p.id === player.id) ? `${courtLabel(court.id)} 경기 중` : '',
-        court.next.some(p => p.id === player.id) ? `${courtLabel(court.id)} ${isWaitingCourt(court) ? '편성' : '예약'}` : ''
-    ]).filter(Boolean).join(' · ');
+    const currentCourt = courts.find(court => court.active.some(p => p.id === player.id));
+    const nextCourt = courts.find(court => court.next.some(p => p.id === player.id));
+    const locations = [
+        currentCourt ? `${courtLabel(currentCourt.id)} 경기 중` : '',
+        nextCourt ? `${courtLabel(nextCourt.id)} ${isWaitingCourt(nextCourt) ? '편성' : '예약'}` : ''
+    ].filter(Boolean).join(' · ');
     return `<span class="roster-summary">
         <span class="roster-identity">
             <span class="roster-name-line"><span class="p-name" title="${safePlayerName}">${safePlayerName}</span>${partner ? `<span class="roster-partner" title="파트너: ${escapeHTML(partner.name)}">${renderUIIcon('users')}<span>파트너 · ${escapeHTML(partner.name)}</span></span>` : ''}</span>
@@ -290,7 +294,7 @@ function renderRosterSummary(player, timerPrefix = '', status = player.status, s
         </span>
         <span class="roster-metrics">
             ${status === 'waiting' || status === 'reserved' ? `<span id="${timerPrefix}waiting-time-${player.id}" class="roster-wait-time">${formatWaitingTime(player)}</span>` : `<span class="roster-status-label">${statusLabels[status]}</span>`}
-            ${showLocation && locations ? `<span class="roster-location" title="${locations}">${locations}</span>` : ''}
+            ${locations ? `<span id="${timerPrefix}roster-location-${player.id}" class="roster-location">${locations}</span>` : ''}
         </span>
     </span>`;
 }
@@ -349,8 +353,8 @@ function renderRoster() {
             const isSelected = String(selectedRosterPlayerId) === String(p.id);
 
             container.innerHTML += `
-            <div id="roster-player-${p.id}" class="player-chip waiting-chip roster-chip gender-card ${getGenderCardClass(p.gender)} roster-status-${p.status} ${p.shuttlecock ? 'has-shuttlecock' : ''} ${isSelected ? 'action-selected' : ''}" role="button" tabindex="0" aria-expanded="${isSelected}" aria-controls="rosterActionSheet" aria-label="${isSelected ? '선택됨 · ' : ''}${safePlayerName}${isGuestPlayer(p) ? ' · 게스트' : ''} · ${p.gender === 'M' ? '남' : '여'} · ${tiers[p.tier]} · ${p.games}경기 · ${statusLabels[p.status]}${p.shuttlecock ? ' · 콕 냄' : ''} 선수 관리 ${isSelected ? '닫기' : '열기'}" onclick="toggleRosterActionSheet(${p.id})" onkeydown="handleRosterCardKey(event, ${p.id})">
-                ${renderRosterSummary(p, '', p.status, false)}
+            <div id="roster-player-${p.id}" class="player-chip waiting-chip roster-chip gender-card ${getGenderCardClass(p.gender)} roster-status-${p.status} ${p.shuttlecock ? 'has-shuttlecock' : ''} ${isSelected ? 'action-selected' : ''}" role="button" tabindex="0" aria-expanded="${isSelected}" aria-controls="rosterActionSheet" ${p.status === 'playing' || p.status === 'reserved' ? `aria-describedby="roster-location-${p.id}"` : ''} aria-label="${isSelected ? '선택됨 · ' : ''}${safePlayerName}${isGuestPlayer(p) ? ' · 게스트' : ''} · ${p.gender === 'M' ? '남' : '여'} · ${tiers[p.tier]} · ${p.games}경기 · ${statusLabels[p.status]}${p.shuttlecock ? ' · 콕 냄' : ''} 선수 관리 ${isSelected ? '닫기' : '열기'}" onclick="toggleRosterActionSheet(${p.id})" onkeydown="handleRosterCardKey(event, ${p.id})">
+                ${renderRosterSummary(p)}
             </div>`;
         });
     };
@@ -370,7 +374,13 @@ function toggleStagingCourtSelection(id) {
     }
     selectedStagingCourtId = wasSelected ? null : id;
     if(!wasSelected) document.getElementById(`staging-select-${id}`)?.setAttribute('aria-pressed', 'true');
-    document.getElementById('stagingAssign').disabled = wasSelected;
+    updateStagingAssignment();
+}
+
+function updateStagingAssignment() {
+    const hasSelection = selectedStagingCourtId != null;
+    document.getElementById('stagingAssign').disabled = !hasSelection;
+    document.getElementById('stagingSelection').textContent = hasSelection ? `${courtTitle(selectedStagingCourtId)} 선택됨` : '';
 }
 
 function assignSelectedStagingCourt() {
@@ -428,7 +438,7 @@ function render() {
     } else if(selectedStagingCourtId !== null && !stagingCourts.some(court => court.id === selectedStagingCourtId)) {
         selectedStagingCourtId = stagingCourts[0].id;
     }
-    document.getElementById('stagingAssign').disabled = selectedStagingCourtId == null;
+    updateStagingAssignment();
     document.getElementById('mobileCourtCount').innerText = regularCourts.length;
     document.getElementById('mobileRosterCount').innerText = players.length;
     renderRoster();
@@ -454,12 +464,10 @@ function renderRegularCourt(c, detail = false) {
     const hasActive = c.active.length > 0;
     const hasNext = c.next.length > 0;
     const actionLocked = isCourtActionLocked(c.id);
-    const blockers = c.next.filter(player => isPlayerPlayingOutsideCourt(player.id, c.id));
+    const blockers = getCourtStartBlockers(c.next, c.id);
     const stateLabel = hasActive ? '경기 중' : !hasNext ? '비어 있음' : blockers.length ? '다른 코트 종료 대기' : '시작 가능';
     const stateColor = hasActive ? '#2563eb' : blockers.length ? '#d97706' : hasNext ? '#16a34a' : '#94a3b8';
-    const waitNote = blockers.length
-        ? `${blockers.map(player => `${escapeHTML(player.name)} (${getPlayingCourtLabel(player.id)})`).join(', ')} 경기 종료 후 시작할 수 있습니다.`
-        : '';
+    const waitNote = blockers.length ? escapeHTML(describeCourtStartBlockers(blockers)) : '';
 
     const activeHTML = hasActive ? renderMatchTeams(c, 'active') : `<div class="empty-state"><span class="empty-state-content">${renderUIIcon('shuttle')}<span>${hasNext ? '예약 선수 입장 대기' : '선수를 배정해 주세요'}</span></span></div>`;
 
@@ -480,6 +488,7 @@ function renderRegularCourt(c, detail = false) {
                 <span class="court-title">${title}</span>
                 <span class="court-live-state">${stateLabel} <span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
                 <span id="${prefix}timer-${c.id}" class="timer-badge" style="display:${hasActive && c.startTime ? 'inline-flex' : 'none'}">${hasActive && c.startTime ? formatElapsedTime(c.startTime) : '00:00'}</span>
+                ${hasActive ? renderMatchType(c, 'active') : ''}
             </div>
             <div class="cc-actions">
                 <button type="button" class="court-dismiss court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
@@ -489,9 +498,9 @@ function renderRegularCourt(c, detail = false) {
             ${activeHTML}
         </div>
         <div class="next-section"${waitNote ? ` title="${waitNote}"` : ''}>
-            ${waitNote ? `<p class="court-wait-note"><span aria-hidden="true">다른 코트 경기 종료 후 시작</span><span class="sr-only">${waitNote}</span></p>` : ''}
+            ${waitNote ? `<p class="court-wait-note">${waitNote}</p>` : ''}
             <div class="next-heading">
-                <span class="section-label">다음 대기${hasNext ? '<span class="status-dot" aria-hidden="true"></span>' : ''}</span>
+                <span class="section-label">다음 대기${hasNext ? `<span class="status-dot" aria-hidden="true"></span>${renderMatchType(c, 'next')}` : ''}</span>
                 ${hasNext ? `<div class="next-actions">
                     <button id="${prefix}transfer-next-${c.id}" type="button" class="next-icon-button" onclick="openTransferNext(${c.id})" aria-label="${title} 코트 변경" title="코트 변경">${renderUIIcon('swap')}</button>
                     <button type="button" class="next-icon-button court-dismiss" onclick="confirmCancelNext(${c.id})" aria-label="${title} 예약 취소" title="예약 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
@@ -501,6 +510,11 @@ function renderRegularCourt(c, detail = false) {
         </div>
         ${mainBtnHTML || !detail ? `<div class="btn-group">${mainBtnHTML}</div>` : ''}
     </div>`;
+}
+
+function renderMatchType(court, area) {
+    const type = getCourtMatchType(court, area);
+    return `<span class="match-type-label">${reserveTypeNames[type] ?? reserveTypeNames.A}</span>`;
 }
 
 function renderCourtSummaryTeams(match) {
@@ -530,12 +544,13 @@ function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, main
             onclick="openCourtDetail(${court.id})" ${renderCourtOrderKeys(court.id)}>
             <span class="court-summary-heading">
                 <span class="court-summary-title"><strong>${title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
-                <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
+                <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span>${court.active.length ? renderMatchType(court, 'active') : ''}</span>
                 <span class="court-summary-detail" aria-hidden="true">상세${renderUIIcon('chevron-right')}</span>
             </span>
             ${court.active.length ? `<span id="summary-active-${court.id}" class="court-summary-players">${renderCourtSummaryTeams(court.active)}</span>` : ''}
             ${court.next.length ? `<span id="summary-next-${court.id}" class="court-summary-players court-summary-next">
-                <span class="court-summary-next-heading"><strong>다음 대기</strong>${waitNote ? `<span class="court-summary-wait-note" title="${waitNote}">다른 코트 경기 종료 후 시작</span>` : ''}</span>
+                <span class="court-summary-next-heading"><strong>다음 대기</strong>${renderMatchType(court, 'next')}</span>
+                ${waitNote ? `<span class="court-summary-wait-note" title="${waitNote}">${waitNote}</span>` : ''}
                 ${renderCourtSummaryTeams(court.next)}</span>` : ''}
         </button>
         <div class="court-summary-controls" role="group" aria-label="${title}">
@@ -596,7 +611,7 @@ function renderWaitingCourt(court) {
     return `<div class="court-card staging-court-card" data-court-id="${court.id}">
         <div class="cc-header">
             <button id="staging-select-${court.id}" type="button" class="court-heading staging-card-select" aria-pressed="${court.id === selectedStagingCourtId}" onclick="toggleStagingCourtSelection(${court.id})" ${renderCourtOrderKeys(court.id)}>
-                <span class="staging-selection-mark" aria-hidden="true"></span><span class="court-title">${title}</span>
+                <span class="staging-selection-mark" aria-hidden="true"></span><span class="court-title">${title}</span>${renderMatchType(court, 'next')}
             </button>
             ${court.next.length > 1 ? `<button id="staging-match-info-${court.id}" type="button" class="next-icon-button staging-match-info" onclick="openStagingMatchInfo(${court.id})" aria-label="${title} 경기 이력" title="경기 이력" aria-haspopup="dialog" aria-controls="stagingMatchInfoModal">${renderUIIcon('info')}</button>` : ''}
             <button type="button" class="court-dismiss staging-card-cancel" onclick="delCourt(${court.id})" aria-label="${title} 편성 취소" title="편성 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>

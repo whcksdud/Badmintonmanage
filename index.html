@@ -65,7 +65,7 @@
         <button id="courtAddButton" class="header-context-button" type="button" onclick="closeHeaderActions(); addCourt()" aria-label="코트 추가" title="코트 추가"><svg class="ui-icon" aria-hidden="true"><use href="#icon-add"></use></svg><span class="context-action-label">코트 추가</span></button>
     </div>
     <div id="waitingHeaderActions" class="header-context-actions" hidden>
-        <button id="waitingRegisterButton" class="header-context-button" type="button" onclick="closeHeaderActions(); openMembersModal()" aria-label="선수 등록" title="선수 등록" aria-haspopup="dialog" aria-controls="membersModal"><svg class="ui-icon" aria-hidden="true"><use href="#icon-add"></use></svg><span class="context-action-label">선수 등록</span></button>
+        <button id="waitingRegisterButton" class="header-context-button" type="button" onclick="closeHeaderActions(); openMembersModal()" aria-label="참석자 추가" title="참석자 추가" aria-haspopup="dialog" aria-controls="membersModal"><svg class="ui-icon" aria-hidden="true"><use href="#icon-add"></use></svg><span class="context-action-label">참석자 추가</span></button>
         <button id="waitingSearchToggle" class="header-context-button header-search-button" type="button" onclick="toggleRosterSearch()" aria-label="선수 검색 열기" aria-expanded="false" aria-controls="rosterSearch" title="선수 검색 열기"><svg class="ui-icon" aria-hidden="true" focusable="false"><use id="waitingSearchIcon" href="#icon-search"></use></svg></button>
     </div>
     <div class="header-actions">
@@ -109,6 +109,7 @@
                 <div class="staging-heading">
                     <h2 id="stagingTitle" tabindex="-1">대기 코트</h2>
                     <span id="stagingReadyCount" class="staging-ready-count" hidden></span>
+                    <span id="stagingSelection" class="staging-selection" role="status"></span>
                 </div>
                 <div id="stagingCompose" class="staging-compose" role="group" aria-label="대기 코트 편성 및 배정">
                     <div class="reserve-split" onkeydown="handleReserveTypeKey(event)">
@@ -125,7 +126,7 @@
                         </div>
                     </div>
                     <button id="stagingManualMatch" type="button" class="btn btn-outline" onclick="openManualMatch()" aria-haspopup="dialog" aria-controls="manualModal">수동</button>
-                    <button id="stagingAssign" type="button" class="btn btn-primary" onclick="assignSelectedStagingCourt()" aria-haspopup="dialog" aria-controls="transferModal" disabled>코트 배정</button>
+                    <button id="stagingAssign" type="button" class="btn btn-primary" onclick="assignSelectedStagingCourt()" aria-haspopup="dialog" aria-controls="transferModal" aria-describedby="stagingSelection" disabled>코트 배정</button>
                 </div>
             </div>
             <div id="stagingContent" class="staging-content">
@@ -139,7 +140,7 @@
 </div>
 
 
-<div id="toast">알림 메시지</div>
+<div id="toast" role="status"></div>
 <div id="courtDragPreview" class="court-drag-preview" aria-hidden="true" hidden></div>
 <div id="courtOrderStatus" class="sr-only" role="status"></div>
 <input type="file" id="fileInput" style="display:none" onchange="importData(this)">
@@ -220,8 +221,8 @@
 <!-- 저장된 회원 -->
 <div id="membersModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="membersTitle"><div class="modal-box">
     <div class="member-modal-heading">
-    <h3 id="membersTitle" class="modal-title" style="margin-top:0;"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>선수 등록</span></h3>
-    <div class="member-tabs" role="tablist" aria-label="선수 등록 메뉴" onkeydown="handleMemberTabKey(event)">
+    <h3 id="membersTitle" class="modal-title" style="margin-top:0;"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><span>참석자 추가</span></h3>
+    <div class="member-tabs" role="tablist" aria-label="참석자 추가 메뉴" onkeydown="handleMemberTabKey(event)">
         <button id="memberSelectTab" class="member-tab" role="tab" aria-selected="true" aria-controls="memberSelectPanel" onclick="setMemberView('select')">참석자 선택</button>
         <button id="memberRegisterTab" class="member-tab" role="tab" aria-selected="false" aria-controls="memberRegisterPanel" tabindex="-1" onclick="setMemberView('register')">등록·관리</button>
     </div>
@@ -445,7 +446,7 @@
         <section class="help-start" aria-labelledby="helpStartTitle">
             <h4 id="helpStartTitle">처음 시작할 때</h4>
             <ol class="help-steps">
-                <li><strong>선수 등록</strong><p>대기실 탭의 상단 <span class="help-action">선수 등록</span>(모바일 <span class="help-action">+</span>)을 눌러 <span class="help-action">참석자 선택</span>에서 회원을 불러오세요. 처음 오는 선수는 <span class="help-action">등록·관리</span>에서 회원 또는 게스트로 등록합니다.</p></li>
+                <li><strong>참석자 추가</strong><p>대기실 탭의 상단 <span class="help-action">참석자 추가</span>(모바일 <span class="help-action">+</span>)를 눌러 <span class="help-action">참석자 선택</span>에서 회원을 불러오세요. 처음 오는 선수는 <span class="help-action">등록·관리</span>에서 회원 또는 게스트로 등록합니다.</p></li>
                 <li><strong>경기 배정</strong><p>코트의 <span class="help-action">자동 매칭</span> 또는 <span class="help-action">수동</span>으로 선수 4명을 배정합니다.</p></li>
                 <li><strong>경기 시작·종료</strong><p>배정 후 <span class="help-action">경기 시작</span>을 누르세요. 경기 종료 시 다음 예약이 있으면 이어서 시작합니다.</p></li>
             </ol>
@@ -505,8 +506,9 @@
     <div class="dialog-heading"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><h3 id="manualTitle">수동 매칭</h3></div>
     <p id="manualHelp" class="picker-note"></p>
     <div id="manualList" class="wc-list manual-player-list picker-list"></div>
+    <p id="manualTypeWarning" class="picker-warning" role="status" hidden></p>
     <div class="picker-footer dialog-actions">
-        <button id="manualConfirmButton" class="btn btn-primary" onclick="confirmManualMatch()" disabled>4명을 선택하세요</button>
+        <button id="manualConfirmButton" class="btn btn-primary" onclick="confirmManualMatch()" aria-describedby="manualTypeWarning" disabled>4명을 선택하세요</button>
         <button id="manualCancelButton" class="btn btn-outline" onclick="closeManualModal()">취소</button>
     </div>
 </div></div>
@@ -572,10 +574,11 @@
 </div></div>
 
 <!-- 선수 교체 모달 -->
-<div id="swapModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="swapTitle" onkeydown="if(event.key === 'Escape') closeSwapModal(); else trapDialogTab(event)"><div class="modal-box picker-modal">
+<div id="swapModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="swapTitle" onkeydown="if(event.key === 'Escape') closeSwapModal(); else trapDialogTab(event, '#swapRestField:not([hidden]) input, button:not(:disabled)')"><div class="modal-box picker-modal">
     <div class="dialog-heading"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><h3 id="swapTitle">선수 변경</h3></div>
     <p id="swapHelp" class="picker-note"></p>
     <div id="swapList" class="wc-list manual-player-list picker-list"></div>
+    <label id="swapRestField" class="picker-option" hidden><input id="swapRestPlayer" type="checkbox"><span id="swapRestLabel"></span></label>
     <div class="picker-footer dialog-actions"><button id="swapCloseButton" class="btn btn-outline" onclick="closeSwapModal()">닫기</button></div>
 </div></div>
 
@@ -593,6 +596,7 @@
                 <div class="transfer-team-route">
                     <p class="transfer-route"><span id="transferSourceName"></span><span class="transfer-arrow" aria-hidden="true">→</span><span class="sr-only">에서</span><strong id="transferResult"></strong><span class="sr-only">에 배정</span></p>
                     <div id="transferSourcePlayers" class="transfer-players"></div>
+                    <p id="transferStartNote" class="transfer-start-note" hidden></p>
                 </div>
                 <div id="transferSwap" class="transfer-team-route transfer-swap" hidden>
                     <p class="transfer-route"><span id="transferSwapFrom"></span><span class="transfer-arrow" aria-hidden="true">→</span><span class="sr-only">에서</span><strong id="transferSwapTo"></strong><span class="sr-only">에 배정</span></p>
@@ -613,7 +617,7 @@
         <div class="dialog-heading"><svg class="ui-icon" aria-hidden="true"><use href="#icon-warning"></use></svg><h3 id="confirmTitle">확인</h3></div>
         <div class="dialog-body"><p id="confirmMsg" class="confirm-message">내용</p></div>
         <div class="dialog-actions">
-            <button class="btn btn-danger" onclick="executeConfirm()">실행</button>
+            <button id="confirmActionButton" type="button" class="btn btn-danger" onclick="executeConfirm()">실행</button>
             <button id="confirmCancelButton" class="btn btn-outline" onclick="closeConfirmModal()">취소</button>
         </div>
     </div>

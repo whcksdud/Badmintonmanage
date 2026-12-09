@@ -96,8 +96,14 @@ function autoComposeMatch(court) {
     }
 
     const selected = selectMatchPlayers(genderPool, type, court.id);
+    if(selected.length !== 4) return showToast('편성할 수 있는 조합이 없습니다.');
+    const playingCount = selected.filter(player => isPlayerInCourtArea(player.id, 'active')).length;
     if(commitMatch(court, selected, 'next') && isWaitingCourt(court)) {
         focusStagingAssignment();
+        const breakdown = playingCount
+            ? `대기 선수 ${selected.length - playingCount}명 우선 · 부족한 자리는 게임 중 ${playingCount}명으로 편성`
+            : '대기 선수 4명 우선 편성';
+        showToast(`${courtTitle(court.id)} · ${breakdown}`);
     }
 }
 
@@ -217,6 +223,8 @@ function renderManualList() {
     const allowPlayingPlayers = manualTargetArea === 'next';
     const court = courts.find(c => c.id === manualTargetCId);
     const staging = manualStagingType !== null || isWaitingCourt(court);
+    const type = manualStagingType ?? court?.type ?? 'A';
+    document.getElementById('manualTitle').innerText = `수동 ${staging ? '편성' : '배정'} · ${reserveTypeNames[type]}`;
     document.getElementById('manualHelp').innerText = staging ? '4명을 선택해 대기 코트에 편성하세요.' : '4명을 선택해 다음 경기에 배정하세요.';
 
     const candidates = players.filter(player => {
@@ -230,8 +238,13 @@ function renderManualList() {
         return playingOrder || a.games - b.games || a.lastTime - b.lastTime;
     });
     const confirmButton = document.getElementById('manualConfirmButton');
+    const warning = document.getElementById('manualTypeWarning');
+    const mismatch = manualSelected.size === 4 ? getManualTypeWarning(type) : '';
+    warning.innerText = mismatch;
+    warning.hidden = !mismatch;
     confirmButton.disabled = manualSelected.size !== 4;
-    confirmButton.innerText = manualSelected.size === 4 ? `${staging ? '편성 완료' : '선수 배정'} (4/4)` : `선수 선택 (${manualSelected.size}/4)`;
+    const action = mismatch ? `${reserveTypeNames[type]} 유형으로 ${staging ? '편성' : '배정'}` : staging ? '편성 완료' : '선수 배정';
+    confirmButton.innerText = manualSelected.size === 4 ? `${action} (4/4)` : `선수 선택 (${manualSelected.size}/4)`;
 
     if(candidates.length === 0) {
         list.innerHTML = '<div class="empty-state" style="padding:24px 12px;">선택 가능한 선수가 없습니다.</div>';
@@ -246,6 +259,15 @@ function renderManualList() {
             ${renderRosterSummary(p, 'manual-', status)}
         </button>`;
     });
+}
+
+function getManualTypeWarning(type) {
+    const requiredMen = {M:4, F:0, X:2}[type];
+    if(requiredMen === undefined) return '';
+    const men = players.filter(player => manualSelected.has(player.id) && player.gender === 'M').length;
+    if(men === requiredMen) return '';
+    const counts = count => `남성 ${count}명 · 여성 ${4 - count}명`;
+    return `${reserveTypeNames[type]} 기준은 ${counts(requiredMen)}이며, 현재 선택은 ${counts(men)}입니다.`;
 }
 
 function toggleManualSelect(pId) {

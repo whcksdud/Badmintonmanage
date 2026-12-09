@@ -23,7 +23,7 @@ test('관리 메뉴는 외부 클릭·Escape·탭 전환으로 닫히고 경기 
     assert.equal(vm.runInContext('serializeState()', app), before);
 });
 
-test('화면 탭은 코트 추가와 선수 등록 버튼을 전환한다', () => {
+test('화면 탭은 코트 추가와 참석자 추가 버튼을 전환한다', () => {
     const app = createRuntime([], []);
     const before = vm.runInContext('serializeState()', app);
     vm.runInContext('setMobileView("waiting"); toggleRosterSearch(true)', app);
@@ -38,7 +38,7 @@ test('화면 탭은 코트 추가와 선수 등록 버튼을 전환한다', () =
 });
 
 if (html.includes('>F조</option>') || appSource.includes('const tiers = ["F조"') || !['pTier','memberTier'].every(field => html.includes(`id="${field}-1" value="1" checked`))) throw new Error('F조가 제거되지 않았거나 E조가 기본 급수로 설정되지 않았습니다.');
-if (!serviceWorker.includes('app-v285') || !serviceWorker.includes('runtime-v285') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
+if (!serviceWorker.includes('app-v286') || !serviceWorker.includes('runtime-v286') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
 
 function createPlayers() {
     return Array.from({ length: 13 }, (_, index) => ({
@@ -660,7 +660,7 @@ function assertInRuntime(context, assertion, message) {
 
     vm.runInContext('closeSwapModal(); courts[1].next[0] = players[0]; render()', context);
     let courtHtml = context.__elements.get('courtGrid').innerHTML;
-    if(!courtHtml.includes('비어 있음') || !courtHtml.includes('경기 종료 · 다음 경기 대기') || !courtHtml.includes('선수01 (현재 1번 코트) 경기 종료 후 시작할 수 있습니다.')) throw new Error('코트 상태 또는 다음 경기 대기 사유가 표시되지 않았습니다.');
+    if(!courtHtml.includes('비어 있음') || !courtHtml.includes('경기 종료 · 다음 경기 대기') || !courtHtml.includes('1번 코트의 선수01 경기 종료 후 시작')) throw new Error('코트 상태 또는 다음 경기 대기 사유가 표시되지 않았습니다.');
     assert.match(courtHtml, /<div class="next-section"[^>]*>\s*<p class="court-wait-note">[^\n]+<\/p>\s*<div class="next-heading">/);
     vm.runInContext('completeGame(2)', context);
     courtHtml = context.__elements.get('courtGrid').innerHTML;
