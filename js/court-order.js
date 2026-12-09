@@ -90,7 +90,7 @@ function activateCourtHold(hold) {
     hold.previewWidth = hold.preview.offsetWidth;
     hold.previewHeight = hold.preview.offsetHeight;
     updateCourtHoldPosition(hold);
-    const panel = hold.card.closest('.staging-content');
+    const panel = hold.card.closest(usesCompactMobileCourts() ? '.court-area' : '.staging-content');
     if(panel && panel.scrollHeight > panel.clientHeight) {
         hold.area = panel;
         hold.frame = requestAnimationFrame(() => scrollCourtWhileDragging(hold));

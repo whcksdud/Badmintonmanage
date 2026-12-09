@@ -360,7 +360,7 @@ function renderRoster() {
 
 function focusStagingPanel() {
     if(courtDetailId !== null) closeCourtDetail(false);
-    document.getElementById('stagingTitle').focus({preventScroll:true});
+    document.getElementById('stagingTitle').focus({preventScroll:!usesCompactMobileCourts()});
 }
 
 function toggleStagingCourtSelection(id) {
@@ -382,11 +382,21 @@ function focusStagingAssignment() {
     (assign.disabled ? document.getElementById('stagingAutoMatch') : assign).focus({preventScroll:true});
 }
 
+function usesCompactMobileCourts() {
+    return window.matchMedia('(max-width: 600px), (max-height: 500px) and (max-width: 950px) and (pointer: coarse)').matches;
+}
+
 function fitCourtGrid() {
     const height = document.getElementById('courtBoard').clientHeight;
     if(!height) return;
     const grid = document.getElementById('courtGrid');
     if(grid.firstElementChild?.classList.contains('court-board-empty')) return;
+    if(usesCompactMobileCourts()) {
+        grid.style.removeProperty('--court-row-height');
+        grid.classList.remove('fill-court-rows', 'compact-courts', 'short-courts', 'minimal-courts');
+        grid.classList.add('summary-courts');
+        return;
+    }
     const styles = getComputedStyle(grid);
     const columns = Number(styles.getPropertyValue('--court-columns'));
     const rows = Math.max(1, Math.ceil(grid.childElementCount / columns));
@@ -394,13 +404,11 @@ function fitCourtGrid() {
     const availableHeight = height - gap * (rows - 1);
     const rowHeight = Math.max(0, Math.floor(availableHeight / rows));
     const columnWidth = (grid.clientWidth - (columns - 1) * parseFloat(styles.columnGap)) / columns;
-    const mobile = window.matchMedia('(max-width: 600px)').matches;
-    const summary = mobile || columnWidth < 222 || rowHeight < parseFloat(styles.getPropertyValue('--court-compact-height'));
+    const summary = columnWidth < 222 || rowHeight < parseFloat(styles.getPropertyValue('--court-compact-height'));
     grid.style.setProperty('--court-row-height', `${rowHeight}px`);
     grid.classList.toggle('fill-court-rows', rows === 2);
     grid.classList.toggle('compact-courts', rowHeight < parseFloat(styles.getPropertyValue('--court-full-height')));
     grid.classList.toggle('summary-courts', summary);
-    grid.classList.toggle('summary-has-space', mobile && rowHeight >= 236);
     grid.classList.toggle('short-courts', rowHeight < 188);
     grid.classList.toggle('minimal-courts', rowHeight < 125);
 }
