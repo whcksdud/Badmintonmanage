@@ -252,23 +252,16 @@ function updateTransferNextPreview() {
     const toStaging = isWaitingCourt(target);
     const sourceLocation = `${courtLabel(source.id)}${fromStaging ? '' : ' · 다음 대기'}`;
     document.getElementById('transferSourceName').innerText = sourceLocation;
-    document.getElementById('transferResult').innerText = toStaging ? `${destination} · 편성` : '다음 대기';
-    const startNote = document.getElementById('transferStartNote');
-    const blockers = toStaging ? [] : getCourtStartBlockers(source.next, target.id);
-    startNote.hidden = toStaging;
-    startNote.classList.toggle('is-blocked', blockers.length > 0);
-    startNote.innerText = blockers.length
-        ? `${target.active.length ? '이 코트의 현재 경기와 ' : ''}${describeCourtStartBlockers(blockers)}`
-        : target.active.length ? '이 코트의 현재 경기 종료 후 시작 가능' : '배정 후 시작 가능';
-    document.getElementById('transferSwap').hidden = !target.next.length;
-    if(target.next.length) {
-        document.getElementById('transferSwapFrom').innerText = toStaging ? `${destination} · 기존 편성` : '기존 대기';
+    document.getElementById('transferResult').innerText = toStaging ? destination : '다음 경기';
+    const swapping = target.next.length > 0;
+    document.getElementById('transferExchange').hidden = !swapping;
+    document.getElementById('transferSwap').hidden = !swapping;
+    if(swapping) {
         document.getElementById('transferSwapTo').innerText = sourceLocation;
         document.getElementById('transferSwapPlayers').innerHTML = renderTransferPlayers(target.next);
     }
-    document.getElementById('transferConfirmButton').innerText = fromStaging || toStaging
-        ? `${destination}에 배정`
-        : `${destination}로 변경`;
+    document.getElementById('transferConfirmButton').innerText = swapping ? '예약 맞바꾸기'
+        : (fromStaging || toStaging ? `${destination}에 배정` : `${destination}로 변경`);
 }
 
 function closeTransferModal() {

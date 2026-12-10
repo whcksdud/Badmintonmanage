@@ -443,9 +443,6 @@ function render() {
     document.getElementById('mobileRosterCount').innerText = players.length;
     renderRoster();
 
-    const readyCount = document.getElementById('stagingReadyCount');
-    readyCount.hidden = stagingCourts.length === 0;
-    readyCount.innerText = `편성 ${stagingCourts.length}팀`;
     document.getElementById('stagingCourtList').innerHTML = stagingCourts.length
         ? stagingCourts.map(renderWaitingCourt).join('')
         : '<p class="staging-empty">편성된 다음 경기가 없습니다.</p>';
@@ -488,7 +485,6 @@ function renderRegularCourt(c, detail = false) {
                 <span class="court-title">${title}</span>
                 <span class="court-live-state">${stateLabel} <span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
                 <span id="${prefix}timer-${c.id}" class="timer-badge" style="display:${hasActive && c.startTime ? 'inline-flex' : 'none'}">${hasActive && c.startTime ? formatElapsedTime(c.startTime) : '00:00'}</span>
-                ${hasActive ? renderMatchType(c, 'active') : ''}
             </div>
             <div class="cc-actions">
                 <button type="button" class="court-dismiss court-delete" onclick="delCourt(${c.id})" aria-label="${title} 삭제" title="코트 삭제" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
@@ -500,7 +496,7 @@ function renderRegularCourt(c, detail = false) {
         <div class="next-section"${waitNote ? ` title="${waitNote}"` : ''}>
             ${waitNote ? `<p class="court-wait-note">${waitNote}</p>` : ''}
             <div class="next-heading">
-                <span class="section-label">다음 대기${hasNext ? `<span class="status-dot" aria-hidden="true"></span>${renderMatchType(c, 'next')}` : ''}</span>
+                <span class="section-label">다음 대기${hasNext ? '<span class="status-dot" aria-hidden="true"></span>' : ''}</span>
                 ${hasNext ? `<div class="next-actions">
                     <button id="${prefix}transfer-next-${c.id}" type="button" class="next-icon-button" onclick="openTransferNext(${c.id})" aria-label="${title} 코트 변경" title="코트 변경">${renderUIIcon('swap')}</button>
                     <button type="button" class="next-icon-button court-dismiss" onclick="confirmCancelNext(${c.id})" aria-label="${title} 예약 취소" title="예약 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
@@ -510,11 +506,6 @@ function renderRegularCourt(c, detail = false) {
         </div>
         ${mainBtnHTML || !detail ? `<div class="btn-group">${mainBtnHTML}</div>` : ''}
     </div>`;
-}
-
-function renderMatchType(court, area) {
-    const type = getCourtMatchType(court, area);
-    return `<span class="match-type-label">${reserveTypeNames[type] ?? reserveTypeNames.A}</span>`;
 }
 
 function renderCourtSummaryTeams(match) {
@@ -544,12 +535,12 @@ function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, main
             onclick="openCourtDetail(${court.id})" ${renderCourtOrderKeys(court.id)}>
             <span class="court-summary-heading">
                 <span class="court-summary-title"><strong>${title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
-                <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span>${court.active.length ? renderMatchType(court, 'active') : ''}</span>
+                <span id="summary-state-${court.id}" class="court-summary-state">${stateLabel}<span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
                 <span class="court-summary-detail" aria-hidden="true">상세${renderUIIcon('chevron-right')}</span>
             </span>
             ${court.active.length ? `<span id="summary-active-${court.id}" class="court-summary-players">${renderCourtSummaryTeams(court.active)}</span>` : ''}
             ${court.next.length ? `<span id="summary-next-${court.id}" class="court-summary-players court-summary-next">
-                <span class="court-summary-next-heading"><strong>다음 대기</strong>${renderMatchType(court, 'next')}</span>
+                <strong>다음 대기</strong>
                 ${waitNote ? `<span class="court-summary-wait-note" title="${waitNote}">${waitNote}</span>` : ''}
                 ${renderCourtSummaryTeams(court.next)}</span>` : ''}
         </button>
@@ -611,7 +602,7 @@ function renderWaitingCourt(court) {
     return `<div class="court-card staging-court-card" data-court-id="${court.id}">
         <div class="cc-header">
             <button id="staging-select-${court.id}" type="button" class="court-heading staging-card-select" aria-pressed="${court.id === selectedStagingCourtId}" onclick="toggleStagingCourtSelection(${court.id})" ${renderCourtOrderKeys(court.id)}>
-                <span class="staging-selection-mark" aria-hidden="true"></span><span class="court-title">${title}</span>${renderMatchType(court, 'next')}
+                <span class="staging-selection-mark" aria-hidden="true"></span><span class="court-title">${title}</span>
             </button>
             ${court.next.length > 1 ? `<button id="staging-match-info-${court.id}" type="button" class="next-icon-button staging-match-info" onclick="openStagingMatchInfo(${court.id})" aria-label="${title} 경기 이력" title="경기 이력" aria-haspopup="dialog" aria-controls="stagingMatchInfoModal">${renderUIIcon('info')}</button>` : ''}
             <button type="button" class="court-dismiss staging-card-cancel" onclick="delCourt(${court.id})" aria-label="${title} 편성 취소" title="편성 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>

@@ -23,7 +23,6 @@ let editPId = null;
 let swapTarget = null;
 let manualTargetCId = null;
 let manualTargetArea = null;
-let manualStagingType = null;
 let manualSelected = new Set();
 const courtActionLocks = new Map();
 const collapsedStatuses = new Set();

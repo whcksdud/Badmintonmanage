@@ -106,11 +106,8 @@
     <div id="courtArea" class="court-area" role="tabpanel" aria-labelledby="mobileCourtsTab">
         <aside id="stagingPanel" class="staging-panel" aria-labelledby="stagingTitle">
             <div class="staging-header">
-                <div class="staging-heading">
-                    <h2 id="stagingTitle" tabindex="-1">대기 코트</h2>
-                    <span id="stagingReadyCount" class="staging-ready-count" hidden></span>
-                    <span id="stagingSelection" class="staging-selection" role="status"></span>
-                </div>
+                <h2 id="stagingTitle" tabindex="-1">대기 코트</h2>
+                <span id="stagingSelection" class="sr-only" role="status"></span>
                 <div id="stagingCompose" class="staging-compose" role="group" aria-label="대기 코트 편성 및 배정">
                     <div class="reserve-split" onkeydown="handleReserveTypeKey(event)">
                         <input id="stagingMatchType" type="hidden" value="A">
@@ -155,7 +152,7 @@
     </div>
 </div>
 
-<div id="stagingMatchInfoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="stagingMatchInfoTitle" aria-describedby="stagingMatchInfoNote" onclick="if(event.target === this) closeStagingMatchInfo()" onkeydown="if(event.key === 'Escape') closeStagingMatchInfo(); else trapDialogTab(event)">
+<div id="stagingMatchInfoModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="stagingMatchInfoTitle" onclick="if(event.target === this) closeStagingMatchInfo()" onkeydown="if(event.key === 'Escape') closeStagingMatchInfo(); else trapDialogTab(event)">
     <div class="modal-box form-modal dialog-compact">
         <div class="dialog-heading">
             <h3 id="stagingMatchInfoTitle">대기 코트 경기 이력</h3>
@@ -163,7 +160,6 @@
         </div>
         <div class="dialog-body">
             <div id="stagingMatchInfoBody"></div>
-            <p id="stagingMatchInfoNote" class="field-note staging-match-info-note">만난 횟수는 저장된 경기 기록 기준이에요.</p>
         </div>
     </div>
 </div>
@@ -594,12 +590,19 @@
             <h4 id="transferPreviewTitle">배정 후</h4>
             <div class="transfer-routes" aria-live="polite" aria-atomic="true">
                 <div class="transfer-team-route">
-                    <p class="transfer-route"><span id="transferSourceName"></span><span class="transfer-arrow" aria-hidden="true">→</span><span class="sr-only">에서</span><strong id="transferResult"></strong><span class="sr-only">에 배정</span></p>
+                    <p class="transfer-route">
+                        <span class="sr-only"><span id="transferSourceName"></span>에서</span>
+                        <strong id="transferResult"></strong><span class="sr-only">에 배정</span>
+                    </p>
                     <div id="transferSourcePlayers" class="transfer-players"></div>
-                    <p id="transferStartNote" class="transfer-start-note" hidden></p>
+                </div>
+                <div id="transferExchange" class="transfer-exchange" aria-hidden="true" hidden>
+                    <svg class="ui-icon" focusable="false"><use href="#icon-swap"></use></svg>
                 </div>
                 <div id="transferSwap" class="transfer-team-route transfer-swap" hidden>
-                    <p class="transfer-route"><span id="transferSwapFrom"></span><span class="transfer-arrow" aria-hidden="true">→</span><span class="sr-only">에서</span><strong id="transferSwapTo"></strong><span class="sr-only">에 배정</span></p>
+                    <p class="transfer-route">
+                        <strong id="transferSwapTo"></strong><span class="sr-only">로 이동</span>
+                    </p>
                     <div id="transferSwapPlayers" class="transfer-players"></div>
                 </div>
             </div>

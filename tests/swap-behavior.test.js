@@ -38,7 +38,7 @@ test('화면 탭은 코트 추가와 참석자 추가 버튼을 전환한다', (
 });
 
 if (html.includes('>F조</option>') || appSource.includes('const tiers = ["F조"') || !['pTier','memberTier'].every(field => html.includes(`id="${field}-1" value="1" checked`))) throw new Error('F조가 제거되지 않았거나 E조가 기본 급수로 설정되지 않았습니다.');
-if (!serviceWorker.includes('app-v287') || !serviceWorker.includes('runtime-v287') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
+if (!serviceWorker.includes('app-v288') || !serviceWorker.includes('runtime-v288') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
 
 function createPlayers() {
     return Array.from({ length: 13 }, (_, index) => ({
@@ -745,7 +745,6 @@ test('두 예약의 코트 변경은 팀 순서와 진행 경기·타이머·선
     const untouched = run('JSON.stringify({players,history,active:courts.map(c=>[c.active,c.startTime,c.type])})');
     run('openTransferNext(1)');
     assert.equal(context.__elements.get('transfer-state-2').innerText, '예약 있음');
-    assert.equal(context.__elements.get('transferSwapFrom').innerText, '기존 대기');
     assert.equal(context.__elements.get('transferSwapTo').innerText, '1번 코트 · 다음 대기');
     assert.match(html, /id="transferConfirmButton"[^>]*>코트 변경<\/button>/);
     run('confirmTransferNext(); confirmTransferNext()');
@@ -772,10 +771,14 @@ test('대상 코트를 바꾸면 선택 표시와 실제 예약 이동 대상이
     vm.runInContext('updateTransferNextPreview()',context);
     assert.equal(context.__elements.get('transfer-court-3').checked, true);
     assert.equal(context.__elements.get('transfer-court-2').checked, false);
+    assert.equal(context.__elements.get('transferExchange').hidden, true);
+    assert.equal(context.__elements.get('transferConfirmButton').innerText, '3번 코트로 변경');
     context.__elements.get('transferCourtSelect').value='2';
     vm.runInContext('updateTransferNextPreview()',context);
     assert.equal(context.__elements.get('transfer-court-2').checked, true);
     assert.equal(context.__elements.get('transfer-court-3').checked, false);
+    assert.equal(context.__elements.get('transferExchange').hidden, false);
+    assert.equal(context.__elements.get('transferConfirmButton').innerText, '예약 맞바꾸기');
     vm.runInContext('confirmTransferNext()',context);
     assertInRuntime(context,'courts[0].next.map(p=>p.id).join(",")==="13,14,15,16" && courts[1].next.map(p=>p.id).join(",")==="5,6,7,8" && courts[2].next.length===0','선택한 코트로 예약을 옮기지 못했습니다.');
 });

@@ -207,12 +207,11 @@ function openManualMatch(cId) {
     if(cId !== undefined && !court) return;
     if(court?.next.length) return showToast("예약이 꽉 찼습니다.");
     manualTargetCId = cId ?? null;
-    manualStagingType = cId === undefined ? getStagingMatchType() : null;
     manualTargetArea = 'next';
     manualSelected.clear();
     renderManualList();
     document.getElementById('manualModal').style.display = 'flex';
-    if(manualStagingType !== null) {
+    if(manualTargetCId === null) {
         const firstPlayer = document.getElementById('manualList').querySelector?.('button');
         (firstPlayer ?? document.getElementById('manualCancelButton')).focus({preventScroll:true});
     }
@@ -222,9 +221,9 @@ function renderManualList() {
     const list = document.getElementById('manualList'); list.innerHTML = '';
     const allowPlayingPlayers = manualTargetArea === 'next';
     const court = courts.find(c => c.id === manualTargetCId);
-    const staging = manualStagingType !== null || isWaitingCourt(court);
-    const type = manualStagingType ?? court?.type ?? 'A';
-    document.getElementById('manualTitle').innerText = `수동 ${staging ? '편성' : '배정'} · ${reserveTypeNames[type]}`;
+    const staging = manualTargetCId === null || isWaitingCourt(court);
+    const type = court?.type ?? 'A';
+    document.getElementById('manualTitle').innerText = staging ? '수동 편성' : '수동 배정';
     document.getElementById('manualHelp').innerText = staging ? '4명을 선택해 대기 코트에 편성하세요.' : '4명을 선택해 다음 경기에 배정하세요.';
 
     const candidates = players.filter(player => {
@@ -261,6 +260,11 @@ function renderManualList() {
     });
 }
 
+function getManualStagingType(selectedPlayers) {
+    const men = selectedPlayers.filter(player => player.gender === 'M').length;
+    return {0:'F', 2:'X', 4:'M'}[men] ?? 'A';
+}
+
 function getManualTypeWarning(type) {
     const requiredMen = {M:4, F:0, X:2}[type];
     if(requiredMen === undefined) return '';
@@ -287,12 +291,10 @@ function toggleManualSelect(pId) {
 
 function confirmManualMatch() {
     if(manualSelected.size !== 4) return showToast("4명을 선택해야 합니다.");
-    const court = manualStagingType === null
-        ? courts.find(c => c.id === manualTargetCId)
-        : draftStagingCourt(manualStagingType);
-    if(!court) return closeManualModal();
+    const court = courts.find(c => c.id === manualTargetCId);
+    if(manualTargetCId !== null && !court) return closeManualModal();
     const targetArea = 'next';
-    if(targetArea !== manualTargetArea || court.next.length > 0) {
+    if(targetArea !== manualTargetArea || court?.next.length > 0) {
         closeManualModal();
         return showToast("코트 상태가 변경되어 다시 선택해야 합니다.");
     }
@@ -308,19 +310,19 @@ function confirmManualMatch() {
         return showToast("선수 상태가 변경되어 다시 선택해야 합니다.");
     }
 
-    const saved = commitMatch(court, selectedPlayers, targetArea);
+    const target = court ?? draftStagingCourt(getManualStagingType(selectedPlayers));
+    const saved = commitMatch(target, selectedPlayers, targetArea);
     closeManualModal();
-    if(saved && isWaitingCourt(court)) focusStagingAssignment();
+    if(saved && isWaitingCourt(target)) focusStagingAssignment();
 }
 
 function closeManualModal() {
     document.getElementById('manualModal').style.display='none';
-    if(manualStagingType !== null) {
+    if(manualTargetCId === null && manualTargetArea !== null) {
         document.getElementById('stagingManualMatch').focus({preventScroll:true});
     }
     manualTargetCId = null;
     manualTargetArea = null;
-    manualStagingType = null;
     manualSelected.clear();
 }
 
