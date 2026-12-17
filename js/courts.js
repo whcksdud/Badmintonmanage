@@ -346,7 +346,6 @@ function openSwap(cId, area, idx) {
     if(!court || !court[area] || !court[area][idx]) return;
 
     swapTarget = {cId, area, idx, playerId:court[area][idx].id};
-    document.getElementById('swapRestPlayer').checked = false;
     renderSwapList();
     if(isWaitingCourt(court)) {
         document.getElementById('swapCloseButton').focus({preventScroll:true});
@@ -361,8 +360,6 @@ function renderSwapList() {
     if(!match || !match[swapTarget.idx] || match[swapTarget.idx].id !== swapTarget.playerId) return closeSwapModal();
     const selected = match[swapTarget.idx];
     const allowPlayingPlayers = swapTarget.area === 'next';
-    document.getElementById('swapRestField').hidden = !allowPlayingPlayers || isPlayerInCourtArea(selected.id, 'active');
-    document.getElementById('swapRestLabel').innerText = `교체 후 ${selected.name} 선수 휴식`;
     const details = isWaitingCourt(court)
         ? `${selected.gender === 'M' ? '남성' : '여성'} · ${tiers[selected.tier]} · ${courtLabel(court.id)}`
         : `${courtLabel(court.id)} ${allowPlayingPlayers ? '다음 대기' : '현재 경기'}`;
@@ -430,16 +427,13 @@ function doSwap(pId) {
     if(isPlayerInCourtArea(pId, 'next')) return showToast('이미 다음 대기에 배정된 선수입니다.');
     if(!replacementIsPlaying && replacement.status !== 'waiting') return showToast('현재 교체할 수 없는 선수입니다.');
 
-    const restAfterSwap = swapTarget.area === 'next' && document.getElementById('swapRestPlayer').checked &&
-        !isPlayerInCourtArea(oldP.id, 'active');
     c[swapTarget.area][swapTarget.idx] = replacement;
-    syncPlayerAssignmentStatus(oldP.id, restAfterSwap ? 'resting' : 'waiting');
+    syncPlayerAssignmentStatus(oldP.id, 'waiting');
     syncPlayerAssignmentStatus(pId);
-    if(!saveAction(`${courtLabel(c.id)} ${oldP.name} → ${replacement.name} 선수 교체${restAfterSwap ? ' · 휴식' : ''}`)) return;
+    if(!saveAction(`${courtLabel(c.id)} ${oldP.name} → ${replacement.name} 선수 교체`)) return;
     closeSwapModal(); render();
-    const restNote = restAfterSwap ? ` · ${oldP.name} 선수 휴식` : '';
     const playingNote = replacementIsPlaying ? ` · ${replacement.name} 선수는 현재 게임 중` : '';
-    showToast(`교체 완료${restNote}${playingNote}`);
+    showToast(`교체 완료${playingNote}`);
 }
 
 function closeSwapModal() {

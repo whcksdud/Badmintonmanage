@@ -753,8 +753,6 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
 .modal-box.picker-modal { width:760px; height:min(720px,90dvh); }
 .picker-note { flex:0 0 auto; margin:0; padding:14px 20px; color:var(--text-secondary); font-size:0.82rem; line-height:1.6; }
 .picker-warning { flex:none; margin:8px 12px 0; padding:7px 10px; border-radius:var(--radius-control); background:var(--reserved-bg); color:#92400e; font-size:0.8rem; }
-.picker-option:not([hidden]) { display:flex; flex:none; align-items:center; gap:8px; min-height:var(--control-height); margin:0; padding:6px 16px; color:var(--text-body); cursor:pointer; }
-.picker-option input { flex:none; width:18px; height:18px; margin:0; padding:0; }
 .picker-list { margin:0; padding:16px; background:var(--surface-list); }
 .picker-section-label { grid-column:1 / -1; margin:0; padding:4px 2px; color:var(--text-secondary); font-size:0.78rem; font-weight:750; }
 .picker-section-label:not(:first-child) { margin-top:14px; }

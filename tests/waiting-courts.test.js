@@ -277,26 +277,25 @@ test('코트 배정 선택지의 다른 코트 종료 대기는 대상 코트와
     assert.equal(app.run('courts[1].active.length'), 0);
 });
 
-test('다음 대기 교체와 휴식은 한 번에 저장되고 한 번에 되돌아간다', () => {
+test('다음 대기에서 교체된 선수는 대기로 돌아가고 교체를 한 번에 되돌릴 수 있다', () => {
     const list = roster(5);
     list.slice(0,4).forEach(p => { p.status = 'reserved'; });
     const app = runtime(list, [court(1, {next:list.slice(0,4)})]);
     const before = app.run('serializeState()');
 
     app.run('openSwap(1,"next",0)');
-    assert.equal(app.elements.get('swapRestField').hidden, false);
-    app.elements.get('swapRestPlayer').checked = true;
+    const swapModal = html.slice(html.indexOf('id="swapModal"'), html.indexOf('<!-- 다음 대기 코트 이동 모달 -->'));
+    assert.match(swapModal, /id="swapCloseButton"/);
+    assert.doesNotMatch(swapModal, /type="checkbox"/);
     app.context.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
     app.run('doSwap(5)');
     assert.equal(app.run('serializeState()'), before);
     app.context.localStorage.setItem = (key, value) => app.storage.set(key, value);
 
     app.run('openSwap(1,"next",0)');
-    assert.equal(app.elements.get('swapRestPlayer').checked, false);
-    app.elements.get('swapRestPlayer').checked = true;
     app.run('doSwap(5)');
-    assert.equal(app.run('players[0].status'), 'resting');
-    assert.equal(app.run('getAutoMatchPool().some(p => p.id === 1)'), false);
+    assert.equal(app.run('players[0].status'), 'waiting');
+    assert.equal(app.run('getAutoMatchPool().some(p => p.id === 1)'), true);
     assert.equal(app.run('courts[0].next[0].id'), 5);
     app.run('undoLastAction(); executeConfirm()');
     assert.equal(app.run('serializeState()'), before);

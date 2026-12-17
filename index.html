@@ -570,11 +570,10 @@
 </div></div>
 
 <!-- 선수 교체 모달 -->
-<div id="swapModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="swapTitle" onkeydown="if(event.key === 'Escape') closeSwapModal(); else trapDialogTab(event, '#swapRestField:not([hidden]) input, button:not(:disabled)')"><div class="modal-box picker-modal">
+<div id="swapModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="swapTitle" onkeydown="if(event.key === 'Escape') closeSwapModal(); else trapDialogTab(event)"><div class="modal-box picker-modal">
     <div class="dialog-heading"><svg class="ui-icon" aria-hidden="true"><use href="#icon-users"></use></svg><h3 id="swapTitle">선수 변경</h3></div>
     <p id="swapHelp" class="picker-note"></p>
     <div id="swapList" class="wc-list manual-player-list picker-list"></div>
-    <label id="swapRestField" class="picker-option" hidden><input id="swapRestPlayer" type="checkbox"><span id="swapRestLabel"></span></label>
     <div class="picker-footer dialog-actions"><button id="swapCloseButton" class="btn btn-outline" onclick="closeSwapModal()">닫기</button></div>
 </div></div>
 
