@@ -224,7 +224,6 @@ test('대기 코트 수동 편성·선수 교체·취소는 현재 경기와 선
     assert.match(view, /class="next-playing-badge">게임 중<\/span>\s*<span class="staging-player-identity">/);
     assert.equal([...view.matchAll(/class="p-info">C조</g)].length, 4);
     app.run('openSwap(2,"next",courts[1].next.findIndex(p=>p.id===7))');
-    assert.equal(app.elements.get('swapHelp').innerText, '선수7 · 여성 · C조 · 대기 코트 1');
     app.run('doSwap(8)');
     assert.equal(app.run('courts[1].next.some(p=>p.id===8)&&players[6].status==="waiting"'),true);
     app.run('cancelNext(2)');
@@ -287,6 +286,7 @@ test('다음 대기에서 교체된 선수는 대기로 돌아가고 교체를 �
     const swapModal = html.slice(html.indexOf('id="swapModal"'), html.indexOf('<!-- 다음 대기 코트 이동 모달 -->'));
     assert.match(swapModal, /id="swapCloseButton"/);
     assert.doesNotMatch(swapModal, /type="checkbox"/);
+    assert.doesNotMatch(swapModal, /class="picker-note"/);
     app.context.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
     app.run('doSwap(5)');
     assert.equal(app.run('serializeState()'), before);

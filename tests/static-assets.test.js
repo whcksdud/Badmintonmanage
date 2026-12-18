@@ -198,6 +198,8 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
         ['badminton-manager-runtime-v286', new Map()],
         ['badminton-manager-app-v288', new Map([[new URL('./js/courts.js', base).href, new Response('swap with a rest option')]])],
         ['badminton-manager-runtime-v288', new Map()],
+        ['badminton-manager-app-v289', new Map([[new URL('./index.html', base).href, new Response('swap with player details above the list')]])],
+        ['badminton-manager-runtime-v289', new Map()],
         ['unrelated-app-cache', new Map()]
     ]);
     let online = true;
@@ -244,7 +246,7 @@ test('GitHub Pages 하위 경로에서 캐시를 업데이트하고 앱 파일�
     await pending;
     callbacks.get('activate')({ waitUntil(promise) { pending = promise; } });
     await pending;
-    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 288]) {
+    for (const version of [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 288, 289]) {
         assert.equal(stores.has(`badminton-manager-app-v${version}`), false);
         assert.equal(stores.has(`badminton-manager-runtime-v${version}`), false);
     }

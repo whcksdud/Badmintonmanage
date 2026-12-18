@@ -360,10 +360,6 @@ function renderSwapList() {
     if(!match || !match[swapTarget.idx] || match[swapTarget.idx].id !== swapTarget.playerId) return closeSwapModal();
     const selected = match[swapTarget.idx];
     const allowPlayingPlayers = swapTarget.area === 'next';
-    const details = isWaitingCourt(court)
-        ? `${selected.gender === 'M' ? '남성' : '여성'} · ${tiers[selected.tier]} · ${courtLabel(court.id)}`
-        : `${courtLabel(court.id)} ${allowPlayingPlayers ? '다음 대기' : '현재 경기'}`;
-    document.getElementById('swapHelp').innerText = `${selected.name} · ${details}`;
     if(match.length === 4) {
         list.innerHTML = '<h4 class="picker-section-label">팀 변경 · 상대 팀 선수와 자리 바꾸기</h4>';
         match.forEach((player, index) => {
