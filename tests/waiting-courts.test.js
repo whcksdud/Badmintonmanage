@@ -502,7 +502,9 @@ test('휴대폰에서는 예약이 없는 코트에서 선택한 대기 팀을 �
     const app = runtime(list, courts, null, true);
     const grid = app.elements.get('courtGrid');
     assert.match(grid.innerHTML, /onclick="assignStagingToCourt\(1\)"[^>]*>다음 팀 배정</);
-    assert.match(grid.innerHTML, /onclick="assignStagingToCourt\(2\)"[^>]*>대기 팀 배정</);
+    assert.match(grid.innerHTML, /onclick="assignStagingToCourt\(2\)"[^>]*aria-label="코트 2에 대기 팀 배정"[^>]*>배정</);
+    assert.match(grid.innerHTML, /onclick="endGame\(1\)" aria-label="코트 1 경기 종료" >종료</);
+    assert.match(app.elements.get('stagingCourtList').innerHTML, /aria-label="대기 코트 1"[\s\S]*?class="court-title">대기 1</);
 
     app.run('toggleStagingCourtSelection(4); assignStagingToCourt(1)');
     assert.equal(app.elements.get('transferCourtSelect').value, '1');

@@ -38,7 +38,7 @@ test('화면 탭은 코트 추가와 참석자 추가 버튼을 전환한다', (
 });
 
 if (html.includes('>F조</option>') || appSource.includes('const tiers = ["F조"') || !['pTier','memberTier'].every(field => html.includes(`id="${field}-1" value="1" checked`))) throw new Error('F조가 제거되지 않았거나 E조가 기본 급수로 설정되지 않았습니다.');
-if (!serviceWorker.includes('app-v292') || !serviceWorker.includes('runtime-v292') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
+if (!serviceWorker.includes('app-v293') || !serviceWorker.includes('runtime-v293') || !appSource.includes("navigator.serviceWorker.addEventListener('controllerchange'")) throw new Error('배포 후 최신 화면을 적용하는 서비스 워커 캐시 갱신 처리가 없습니다.');
 
 function createPlayers() {
     return Array.from({ length: 13 }, (_, index) => ({
@@ -159,7 +159,7 @@ function assertInRuntime(context, assertion, message) {
     if ((teamHtml.match(/class="match-player-content"/g) || []).length !== 4) throw new Error('다음 대기 네 카드의 이름·급수 중앙 정렬 영역이 누락되었습니다.');
     if (teamHtml.includes('match-status-slot')) throw new Error('이름·급수를 아래로 밀어내는 이전 상태 영역이 남아 있습니다.');
     if ((teamHtml.match(/class="next-playing-badge"/g) || []).length !== 1) throw new Error('다음 대기의 게임 중 상태표시 개수가 올바르지 않습니다.');
-    if (!styles.includes('.next-playing-badge { position: absolute;')) throw new Error('게임 중 상태표시가 카드 정렬 흐름에서 분리되지 않았습니다.');
+    if (!/<span class="p-info">[A-E]조<span class="next-playing-badge">/.test(teamHtml) || /^\.next-playing-badge \{[^}]*position:/m.test(styles)) throw new Error('게임 중 상태표시는 이름을 가리지 않도록 급수 줄에 있어야 합니다.');
     if (!styles.includes('.match-team .player-chip { min-width: 0; height: 64px; min-height: 64px;')) throw new Error('코트 선수 카드의 고정 높이 스타일이 없습니다.');
     const teamAHtml = teamHtml.slice(teamAStart, teamBStart);
     const teamBHtml = teamHtml.slice(teamBStart);

@@ -201,7 +201,7 @@ input[type="checkbox"] { accent-color:var(--primary); }
 .court-grid:has(> .court-board-empty) { min-height:100%; align-content:safe center; }
 .court-board-empty { grid-column:1 / -1; padding:24px; text-align:center; color:var(--text-secondary); }
 .court-board-empty p { margin:0 0 12px; }
-.court-summary, .court-summary-detail, .court-summary-versus { display:none; }
+.court-summary, .court-summary-versus { display:none; }
 .court-summary-button {
     display:none; flex-direction:column; flex:1; align-items:stretch; gap:6px; min-height:0;
     padding:10px; border:0; background:var(--card); color:var(--dark); cursor:pointer; text-align:left;
@@ -460,9 +460,11 @@ input[type="checkbox"] { accent-color:var(--primary); }
 .match-player-chip { width:100%; font:inherit; color:inherit; }
 .match-player-content { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .match-player-chip .p-name { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; line-height: 1.2; }
-.next-playing-badge { position: absolute; z-index: 2; top: 4px; right: 4px; display: inline-flex; align-items: center; min-height: 13px; padding: 1px 4px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.52rem; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+/* Sits on the tier line, so it never covers the name or moves it off centre. */
+.match-player-content > .p-info { white-space:nowrap; }
+.next-playing-badge { margin-left:3px; padding:0 3px; border-radius:4px; background:#dbeafe; color:#1d4ed8; font-size:min(1em, 0.64rem); letter-spacing:-0.02em; font-weight:800; white-space:nowrap; }
 .staging-player:focus-visible { outline-offset:-2px; }
-.staging-player .next-playing-badge { top:2px; right:6px; min-height:0.6875rem; padding-block:0; }
+.staging-player .next-playing-badge { position:absolute; top:2px; right:4px; margin:0; font-size:0.62rem; line-height:1.2; }
 .staging-player-identity { display:flex; align-items:baseline; justify-content:center; gap:5px; max-width:100%; min-width:0; }
 .staging-player-identity > .p-name { width:auto; }
 .staging-player-identity > .p-info { flex:none; font-size:0.72rem; white-space:nowrap; }
@@ -963,7 +965,6 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
     .match-teams { grid-template-columns:minmax(0, 1fr) 24px minmax(0, 1fr); gap:6px; padding:6px; border-radius:10px; }
     .match-team-players { gap: 5px; }
     .match-team .player-chip { height: 60px; min-height: 60px; padding: 5px 6px; }
-    .next-playing-badge { top: 3px; right: 3px; min-height: 12px; padding: 1px 3px; font-size: 0.5rem; }
     .player-chip { min-width: 0; padding: 10px 6px; }
     .waiting-chip { padding: 10px; }
     .waiting-chip.roster-chip { gap: 0; padding: 0; }
@@ -1086,9 +1087,9 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
 .compact-courts .p-name { font-size:0.82rem; }
 .compact-courts.fill-court-rows .p-name { font-size:clamp(0.82rem, calc(0.82rem + var(--court-section-extra) / 36), 0.95rem); }
 .compact-courts .p-info { font-size:0.67rem; }
-.compact-courts .next-playing-badge { top:2px; right:2px; }
 .compact-courts .next-icon-button { width:34px; height:34px; }
 .compact-courts .staging-link { min-height:34px; }
+.court-card .btn-group .btn { width:100%; }
 .compact-courts .btn-group { padding:3px 10px 4px; }
 .compact-courts .btn-group .btn { min-height:36px; padding:4px 6px; }
 .compact-courts .court-wait-note { padding:2px 6px; font-size:0.65rem; }
@@ -1148,68 +1149,101 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
 .minimal-courts .court-summary-players { display:none; }
 
 @media (max-width: 600px), (max-height: 500px) and (max-width: 950px) and (pointer: coarse) {
-    .court-area { display:flex; flex-direction:column; overflow-y:auto; overscroll-behavior:contain; }
-    /* Waiting courts use the app's amber "reserved" colours to stand apart from the white courts. */
-    .staging-panel { flex:none; max-height:none; margin-bottom:6px; border-color:#fcd34d; background:var(--reserved-bg); }
-    .staging-header { gap:6px; padding:8px 9px; border-bottom:1px solid #fcd34d; border-radius:11px 11px 0 0; background:var(--reserved-panel); }
+    .court-area { --phone-name-size:clamp(1rem, 4.7vw, 1.25rem); display:flex; flex-direction:column; overflow-y:auto; overscroll-behavior:contain; }
+
+    /* Phones list one court per line. Waiting teams use the same line on amber, so only buttons carry strong colour. */
+    .staging-panel { flex:none; max-height:none; margin-bottom:6px; border:0; border-radius:0; background:var(--reserved-bg); }
+    .staging-header { gap:6px; padding:8px 12px; }
     .staging-header h2 { color:#92400e; }
-    .staging-content { overflow:visible; padding:0 4px 4px; }
+    .staging-content { overflow:visible; padding:0; }
+    .staging-content:has(.staging-empty) { min-height:56px; }
     .staging-court-list { gap:0; }
     .staging-court-card {
         display:grid;
-        grid-template-columns:minmax(0,1fr) repeat(2,44px);
-        grid-template-areas:'select info cancel' 'lineup lineup lineup';
+        grid-template-columns:44px minmax(0,1fr) repeat(2,39px);
+        grid-template-areas:'select lineup info cancel';
+        padding:0 0 0 12px;
         border:0;
-        border-top:1px solid #fde68a;
         border-radius:0;
         background:transparent;
+        box-shadow:none;
     }
-    /* The radio and title mark the selection. */
+    .staging-court-card + .staging-court-card { border-top:1px solid #fde68a; }
     .staging-court-card:has(.staging-card-select[aria-pressed="true"]) { border-color:#fde68a; background:transparent; }
-    .staging-court-list > .staging-court-card:first-child { border-top:0; }
-    .staging-card-select[aria-pressed="true"] .court-title { color:#1d4ed8; }
+    .staging-card-select[aria-pressed="true"] .court-title { color:var(--primary); }
     .staging-court-card .cc-header { display:contents; }
-    .staging-court-card .staging-card-select { grid-area:select; padding:0 4px 0 8px; gap:8px; }
-    .staging-court-card .court-title { font-size:0.95rem; }
+    .staging-court-card .staging-card-select { grid-area:select; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:6px; padding:0; }
+    /* The focus ring hugs the radio instead of being clipped around the row. */
+    .staging-court-card .staging-card-select:focus-visible { outline:0; }
+    .staging-card-select:focus-visible .staging-selection-mark { outline:2px solid var(--primary); outline-offset:2px; }
     .staging-selection-mark { width:18px; height:18px; }
+    .staging-court-card .court-title { color:#92400e; font-size:0.78rem; white-space:nowrap; }
     .staging-match-info { grid-area:info; }
     .staging-card-cancel { grid-area:cancel; }
-    .staging-court-card :is(.staging-match-info, .staging-card-cancel) { align-self:center; height:44px; }
+    .staging-court-card :is(.staging-match-info, .staging-card-cancel) { align-self:center; width:39px; height:44px; }
     .staging-court-card :is(.staging-match-info, .staging-card-cancel) .ui-icon { width:18px; height:18px; }
-    .staging-court-card .game-section { grid-area:lineup; min-height:0; padding:0 5px 4px; }
-    .staging-court-card .match-versus { font-size:0.68rem; }
-    .staging-court-card .staging-player.player-chip { box-shadow:none; }
-    .staging-court-card .match-teams { gap:5px; }
+    .staging-court-card .game-section { grid-area:lineup; min-width:0; min-height:0; padding:0 0 0 10px; }
 
-    /* Match the name cards in the waiting list. */
+    /* Teams face each other across the row with teammates stacked, as on the tablet courts. */
+    .staging-court-card .match-teams,
+    .court-summary-roster { display:grid; grid-template-columns:minmax(0,calc(var(--phone-name-size) * 5.2)) minmax(22px,1fr) minmax(0,calc(var(--phone-name-size) * 5.2)); align-items:center; gap:0; max-width:calc(var(--phone-name-size) * 10.4 + 6rem); }
+    .staging-court-card .match-team-players,
+    .court-summary-team { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+    .staging-court-card .match-versus,
+    .court-summary-versus { display:block; text-align:center; color:var(--text-secondary); font-size:0.68rem; font-weight:800; }
+    .court-summary-versus + .court-summary-team { padding:0; border:0; }
+    /* Each name button reaches the row edge, so the two lines stay as close as on the courts. */
+    .staging-court-card .staging-player.player-chip { align-items:flex-start; justify-content:flex-end; min-height:38px; box-shadow:none; }
+    .staging-court-card .staging-player.player-chip + .staging-player { justify-content:flex-start; }
+    .staging-player .staging-player-identity,
     .court-summary-players .court-summary-player {
-        justify-content:center; min-height:38px; padding:4px 3px;
-        border:1px solid #cbd5e1; border-left:4px solid #38bdf8; border-radius:var(--radius-control);
-        background:#fff; box-shadow:none; color:var(--dark); font-size:clamp(0.9rem, 4.6vw, 1rem); font-weight:800; letter-spacing:-0.02em;
+        align-items:center; justify-content:flex-start; gap:5px; min-height:28px; padding:0;
+        border:0; border-radius:0; background:transparent; box-shadow:none;
+        color:var(--dark); font-size:var(--phone-name-size); line-height:1.3; font-weight:800; letter-spacing:-0.02em;
     }
-    .court-summary-players .court-summary-player.gender-f { border-left-color:#f472b6; }
+    .staging-player .staging-player-identity::before,
+    .court-summary-player::before { content:''; flex:none; width:6px; height:6px; border-radius:50%; background:#0284c7; }
+    .staging-player.gender-f .staging-player-identity::before,
+    .court-summary-player.gender-f::before { background:var(--female); }
 
     .court-board { flex:none; }
     .court-board:has(.court-board-empty) { flex:1; }
     .court-grid,
     .court-grid:has(> .court-slot:last-child:nth-child(-n + 2)) { --court-columns:1; }
-    .court-grid.summary-courts .court-slot > .court-card { height:auto; }
-    .summary-courts .court-summary-button { flex:none; min-height:44px; padding:8px 9px 7px; gap:7px; }
-    .court-summary-heading { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; }
-    .court-summary-title { font-size:1rem; }
-    .court-summary-detail { display:inline-flex; align-items:center; gap:1px; margin-inline-start:auto; color:#1d4ed8; font-size:0.78rem; font-weight:750; white-space:nowrap; }
-    .court-summary-detail .ui-icon { width:12px; height:12px; }
-    .court-summary-roster { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:5px; }
-    .court-summary-team { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
-    .court-summary-versus + .court-summary-team { padding:0; border:0; }
-    .court-summary-versus { display:block; color:var(--text-secondary); font-size:0.68rem; font-weight:800; }
+    .court-grid { gap:0; }
+    .court-grid.summary-courts .court-slot > .court-card { height:auto; border:0; border-radius:0; box-shadow:none; }
+    .court-grid .court-slot + .court-slot > .court-card { border-top:1px solid var(--border); }
+    .court-summary { position:relative; }
+    .summary-courts .court-summary-button {
+        display:grid; flex:none; grid-template-columns:44px minmax(0,1fr) 56px; align-items:center;
+        gap:2px 10px; min-height:56px; padding:10px 12px;
+    }
+    .court-summary-heading { align-self:start; align-content:center; gap:1px; min-height:56px; }
+    .court-summary-heading:only-child { grid-column:1 / 3; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; min-height:36px; }
+    .court-summary-title { font-size:1.35rem; line-height:1.1; font-variant-numeric:tabular-nums; }
+    .court-summary-title .status-dot { display:none; }
+    .court-summary-state { font-size:0.86rem; }
+    .court-summary-state .timer-badge { padding:0; border:0; background:transparent; color:#047857; font-size:0.8rem; }
+    /* The clock, the names, or the button already say what a filled court is doing. */
+    .court-summary-heading:not(:only-child) .court-summary-state-label,
+    .court-summary-heading + .court-summary-next > strong,
     .court-summary-team-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-    .court-summary-state { font-size:0.78rem; }
-    .court-summary-state .timer-badge { font-size:0.78rem; }
-    .summary-courts .court-summary-controls { gap:8px; padding:3px 9px 10px; }
-    /* Drawn as tall as the name cells; ::after keeps the 44px touch area. */
-    .court-summary-controls .btn { position:relative; min-height:38px; padding:6px 14px; }
-    .court-summary-controls .btn::after { content:''; position:absolute; inset:-3px 0; }
+    .court-summary-next { padding:0; border:0; }
+    .court-summary-next .court-summary-player { color:#475569; font-weight:700; }
+    .court-summary-wait-note { order:1; flex-basis:100%; font-size:0.76rem; }
+    .court-summary-players + .court-summary-next { grid-column:2 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:0 6px; }
+    .court-summary-players + .court-summary-next > strong { color:var(--text-secondary); font-size:0.78rem; }
+    .court-summary-players + .court-summary-next .court-summary-roster { display:flex; flex:1; gap:6px; min-width:0; }
+    .court-summary-players + .court-summary-next .court-summary-team { display:flex; flex:0 1 auto; gap:6px; }
+    .court-summary-players + .court-summary-next .court-summary-player { min-height:22px; color:var(--text-secondary); font-size:0.86rem; font-weight:650; }
+    .court-summary-players + .court-summary-next .court-summary-player::before { display:none; }
+    /* Buttons share one column, level with the two name lines. */
+    .court-summary-controls { position:absolute; top:0; right:12px; align-items:center; width:56px; height:76px; padding:0; }
+    .court-summary-button:has(> .court-summary-heading:only-child) + .court-summary-controls { height:56px; }
+    /* Drawn 36px tall; ::after keeps the 44px touch area. */
+    .court-summary-controls .btn { position:relative; min-height:36px; padding:6px 0; }
+    .court-summary-controls .btn::after { content:''; position:absolute; inset:-4px 0; }
+    .court-summary-assign { align-self:flex-start; min-height:36px; margin:-14px 0 2px 58px; padding:0 8px; font-size:0.86rem; }
 }
 
 @media (380px <= width <= 600px) {
@@ -1319,7 +1353,11 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
 
 /* Keep composing and assigning under the thumb while the courts scroll. */
 @media (max-width:600px) and (min-height:501px) {
-    .staging-header { z-index:6; }
+    .main-container.mobile-view-courts { padding:0; }
+    /* Courts come first; the waiting teams follow, next to the bar that assigns them. */
+    .staging-panel { order:1; margin:6px 0 0; }
+    .staging-header { z-index:6; padding:0; }
+    .staging-header h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
     .staging-compose {
         position:fixed; inset:auto 0 0;
         padding:8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));

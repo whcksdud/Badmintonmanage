@@ -1,6 +1,6 @@
 const CACHE_PREFIX = 'badminton-manager-';
-const APP_CACHE = `${CACHE_PREFIX}app-v292`;
-const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-v292`;
+const APP_CACHE = `${CACHE_PREFIX}app-v293`;
+const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-v293`;
 
 const APP_SHELL = [
     './',
