@@ -423,7 +423,7 @@ function fitCourtGrid() {
     if(grid.firstElementChild?.classList.contains('court-board-empty')) return;
     if(usesCompactMobileCourts()) {
         grid.style.removeProperty('--court-row-height');
-        grid.classList.remove('fill-court-rows', 'compact-courts', 'short-courts', 'minimal-courts');
+        grid.classList.remove('fill-court-rows', 'compact-courts', 'roomy-courts', 'short-courts', 'minimal-courts');
         grid.classList.add('summary-courts');
         return;
     }
@@ -439,6 +439,7 @@ function fitCourtGrid() {
     grid.classList.toggle('fill-court-rows', rows === 2);
     grid.classList.toggle('compact-courts', rowHeight < parseFloat(styles.getPropertyValue('--court-full-height')));
     grid.classList.toggle('summary-courts', summary);
+    grid.classList.toggle('roomy-courts', summary && rowHeight >= 254 && columnWidth >= 180);
     grid.classList.toggle('short-courts', rowHeight < 188);
     grid.classList.toggle('minimal-courts', rowHeight < 125);
 }
@@ -538,7 +539,6 @@ function renderCourtSummaryTeams(match) {
             const gender = player.gender === 'M' ? '남' : '여';
             return `<span class="court-summary-player ${getGenderCardClass(player.gender)}" title="${name} · ${gender}성">
                 <span class="court-summary-player-name">${name}</span>
-                <span class="court-summary-gender-label" aria-hidden="true">${gender}</span>
                 ${renderGenderAccessibility(player.gender)}
             </span>`;
         }).join('')}

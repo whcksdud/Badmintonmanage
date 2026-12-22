@@ -201,8 +201,6 @@ input[type="checkbox"] { accent-color:var(--primary); }
 .court-grid:has(> .court-board-empty) { min-height:100%; align-content:safe center; }
 .court-board-empty { grid-column:1 / -1; padding:24px; text-align:center; color:var(--text-secondary); }
 .court-board-empty p { margin:0 0 12px; }
-.court-summary-player.gender-m { background:#eff6ff; color:#1e40af; }
-.court-summary-player.gender-f { background:#fdf2f8; color:#9d174d; }
 .court-summary, .court-summary-detail, .court-summary-versus { display:none; }
 .court-summary-button {
     display:none; flex-direction:column; flex:1; align-items:stretch; gap:6px; min-height:0;
@@ -219,9 +217,10 @@ input[type="checkbox"] { accent-color:var(--primary); }
 .court-summary-team { display:grid; gap:2px; min-width:0; align-content:start; }
 .court-summary-versus + .court-summary-team { padding-left:4px; border-left:1px solid var(--border); }
 .court-summary-team-label { color:var(--text-body); font-size:0.63rem; font-weight:800; }
-.court-summary-player { display:flex; align-items:center; gap:2px; min-width:0; padding:1px 3px; border-radius:4px; font-weight:700; }
+/* Inset shadows draw the card edges, so the smallest tiles keep their row height. */
+.court-summary-player { display:flex; align-items:center; justify-content:center; min-width:0; padding:1px 2px 1px 5px; border-radius:5px; background:#fff; color:var(--dark); font-weight:800; letter-spacing:-0.02em; box-shadow:inset 3px 0 #38bdf8, inset 0 0 0 1px #cbd5e1; }
+.court-summary-player.gender-f { box-shadow:inset 3px 0 #f472b6, inset 0 0 0 1px #cbd5e1; }
 .court-summary-player-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.court-summary-gender-label { display:none; flex:none; margin-left:auto; font-size:0.61rem; }
 .court-summary-next { padding-top:4px; border-top:1px solid var(--border); }
 .court-summary-next strong { color:#92400e; }
 .court-summary-wait-note { color:#92400e; font-size:0.65rem; overflow-wrap:anywhere; }
@@ -558,11 +557,14 @@ input[type="checkbox"] { accent-color:var(--primary); }
 @media (width < 1000px) {
     .staging-court-card .match-team-players { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .staging-court-card .staging-player.player-chip { min-height:44px; padding:0; border:0; border-radius:5px; background:transparent; }
-    .staging-player-identity { align-items:center; width:100%; min-height:32px; padding:2px 4px; border-radius:5px; }
-    .staging-player.gender-m .staging-player-identity { background:#eff6ff; color:#1e40af; }
-    .staging-court-card:has(.staging-card-select[aria-pressed="true"]) .staging-player.gender-m .staging-player-identity { background:#dbeafe; }
-    .staging-player.gender-f .staging-player-identity { background:#fdf2f8; color:#9d174d; }
-    .staging-player .p-name { font-size:0.82rem; color:inherit; }
+    /* One white card per player with a gender edge, like the names on the courts. */
+    .staging-player-identity {
+        align-items:center; width:100%; min-height:38px; padding:4px 3px;
+        border:1px solid #cbd5e1; border-left:4px solid #38bdf8; border-radius:var(--radius-control);
+        background:#fff; font-size:clamp(0.9rem, 4.6vw, 1rem); font-weight:800; letter-spacing:-0.02em;
+    }
+    .staging-player.gender-f .staging-player-identity { border-left-color:#f472b6; }
+    .staging-player .p-name { font-size:inherit; font-weight:inherit; }
     .staging-player .p-info, .staging-player .next-playing-badge { display:none; }
 }
 .manual-player-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
@@ -1103,10 +1105,6 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
     .court-summary-controls .btn { min-height:var(--control-height); }
 }
 
-@container court-tile (width >= 150px) {
-    .court-summary-gender-label { display:inline; }
-}
-
 @container court-tile (width >= 235px) {
     .court-summary-team { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .court-summary-team-label { grid-column:1 / -1; }
@@ -1115,10 +1113,26 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
 @container court-tile (width < 120px) {
     .court-summary-button { padding:6px; gap:4px; }
     .court-summary-title, .court-summary-players { font-size:0.72rem; }
-    .court-summary-player { padding-inline:2px; }
+    .court-summary-player { padding-inline:4px 1px; }
     .court-summary-versus + .court-summary-team { position:relative; padding-left:0; border:0; }
     .court-summary-versus + .court-summary-team::before { content:''; position:absolute; inset:0 auto 0 -2px; width:1px; background:var(--border); }
 }
+
+/* Tiles just under the full card height: stack teammates and grow the names into the free space. */
+.court-grid.roomy-courts { --court-summary-height:var(--court-compact-height); --court-summary-player-height:clamp(26px, calc((min(var(--court-summary-height), var(--court-row-height)) - 142px) / 4), 44px); }
+.roomy-courts .court-summary-button { padding:8px 9px 6px; }
+.roomy-courts .court-summary-heading { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; }
+.roomy-courts .court-summary-title { gap:5px; font-size:1rem; }
+.roomy-courts .court-summary-roster { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px; }
+.roomy-courts .court-summary-team { grid-template-columns:minmax(0,1fr); gap:4px; }
+.roomy-courts .court-summary-versus + .court-summary-team { padding:0; border:0; }
+.roomy-courts .court-summary-versus { display:block; color:var(--text-secondary); font-size:0.68rem; font-weight:800; }
+.roomy-courts .court-summary-team-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.roomy-courts .court-summary-player { min-height:var(--court-summary-player-height); border-radius:var(--radius-control); font-size:1rem; line-height:1.2; box-shadow:inset 4px 0 #38bdf8, inset 0 0 0 1px #cbd5e1; }
+.roomy-courts .court-summary-player.gender-f { box-shadow:inset 4px 0 #f472b6, inset 0 0 0 1px #cbd5e1; }
+.roomy-courts .court-summary-next { grid-template-columns:auto minmax(0,1fr); align-items:center; column-gap:6px; }
+.roomy-courts .court-summary-next .court-summary-roster { grid-column:1 / -1; }
+.roomy-courts .court-summary-wait-note { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 .short-courts .court-summary-button { padding:3px 4px; gap:1px; }
 .short-courts .court-summary-heading { gap:2px; }
@@ -1135,8 +1149,10 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
 
 @media (max-width: 600px), (max-height: 500px) and (max-width: 950px) and (pointer: coarse) {
     .court-area { display:flex; flex-direction:column; overflow-y:auto; overscroll-behavior:contain; }
-    .staging-panel { flex:none; max-height:none; background:var(--card); }
-    .staging-header { gap:6px; padding:8px 9px; }
+    /* Waiting courts use the app's amber "reserved" colours to stand apart from the white courts. */
+    .staging-panel { flex:none; max-height:none; margin-bottom:6px; border-color:#fcd34d; background:var(--reserved-bg); }
+    .staging-header { gap:6px; padding:8px 9px; border-bottom:1px solid #fcd34d; border-radius:11px 11px 0 0; background:var(--reserved-panel); }
+    .staging-header h2 { color:#92400e; }
     .staging-content { overflow:visible; padding:0 4px 4px; }
     .staging-court-list { gap:0; }
     .staging-court-card {
@@ -1144,10 +1160,14 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
         grid-template-columns:minmax(0,1fr) repeat(2,44px);
         grid-template-areas:'select info cancel' 'lineup lineup lineup';
         border:0;
-        border-top:1px solid var(--border);
+        border-top:1px solid #fde68a;
         border-radius:0;
+        background:transparent;
     }
-    .staging-court-card:has(.staging-card-select[aria-pressed="true"]) { border-color:var(--border); border-radius:7px; }
+    /* The radio and title mark the selection. */
+    .staging-court-card:has(.staging-card-select[aria-pressed="true"]) { border-color:#fde68a; background:transparent; }
+    .staging-court-list > .staging-court-card:first-child { border-top:0; }
+    .staging-card-select[aria-pressed="true"] .court-title { color:#1d4ed8; }
     .staging-court-card .cc-header { display:contents; }
     .staging-court-card .staging-card-select { grid-area:select; padding:0 4px 0 8px; gap:8px; }
     .staging-court-card .court-title { font-size:0.95rem; }
@@ -1159,8 +1179,15 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
     .staging-court-card .game-section { grid-area:lineup; min-height:0; padding:0 5px 4px; }
     .staging-court-card .match-versus { font-size:0.68rem; }
     .staging-court-card .staging-player.player-chip { box-shadow:none; }
-    .staging-court-card .staging-player-identity { min-height:36px; }
-    .staging-court-card .staging-player .p-name { font-size:0.9rem; }
+    .staging-court-card .match-teams { gap:5px; }
+
+    /* Match the name cards in the waiting list. */
+    .court-summary-players .court-summary-player {
+        justify-content:center; min-height:38px; padding:4px 3px;
+        border:1px solid #cbd5e1; border-left:4px solid #38bdf8; border-radius:var(--radius-control);
+        background:#fff; box-shadow:none; color:var(--dark); font-size:clamp(0.9rem, 4.6vw, 1rem); font-weight:800; letter-spacing:-0.02em;
+    }
+    .court-summary-players .court-summary-player.gender-f { border-left-color:#f472b6; }
 
     .court-board { flex:none; }
     .court-board:has(.court-board-empty) { flex:1; }
@@ -1172,17 +1199,17 @@ label { display: block; font-size: 0.85rem; font-weight: 700; color: #64748b; ma
     .court-summary-title { font-size:1rem; }
     .court-summary-detail { display:inline-flex; align-items:center; gap:1px; margin-inline-start:auto; color:#1d4ed8; font-size:0.78rem; font-weight:750; white-space:nowrap; }
     .court-summary-detail .ui-icon { width:12px; height:12px; }
-    .court-summary-roster { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:4px; }
+    .court-summary-roster { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:5px; }
     .court-summary-team { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
     .court-summary-versus + .court-summary-team { padding:0; border:0; }
     .court-summary-versus { display:block; color:var(--text-secondary); font-size:0.68rem; font-weight:800; }
     .court-summary-team-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-    .court-summary-gender-label { display:none; }
-    .court-summary-player { justify-content:center; min-height:34px; padding:4px; font-size:0.9rem; }
     .court-summary-state { font-size:0.78rem; }
     .court-summary-state .timer-badge { font-size:0.78rem; }
-    .summary-courts .court-summary-controls { gap:8px; padding:0 9px 9px; }
-    .court-summary-controls .btn { min-height:var(--control-height); padding:10px 14px; }
+    .summary-courts .court-summary-controls { gap:8px; padding:3px 9px 10px; }
+    /* Drawn as tall as the name cells; ::after keeps the 44px touch area. */
+    .court-summary-controls .btn { position:relative; min-height:38px; padding:6px 14px; }
+    .court-summary-controls .btn::after { content:''; position:absolute; inset:-3px 0; }
 }
 
 @media (380px <= width <= 600px) {
