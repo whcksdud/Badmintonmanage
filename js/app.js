@@ -84,6 +84,7 @@ window.addEventListener('resize', () => {
     closeHeaderActions();
     fitCourtGrid();
 });
+window.matchMedia(compactCourtsQuery).addEventListener?.('change', () => render());
 if(typeof ResizeObserver === 'function') {
     new ResizeObserver(fitCourtGrid).observe(document.getElementById('courtBoard'));
 }

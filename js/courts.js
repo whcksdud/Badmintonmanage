@@ -158,7 +158,10 @@ function completeGame(cId) {
 
     if(successionBlockers.length > 0) {
         const prefix = hadActiveGame ? '게임 종료 · 승계 불가' : '게임 시작 불가';
-        showToast(`${prefix} · ${describeCourtStartBlockers(successionBlockers)}`);
+        showToast(`${prefix} · ${describeCourtStartBlockers(successionBlockers)}`, hadActiveGame && usesCompactMobileCourts());
+    } else if(usesCompactMobileCourts()) {
+        // One-tap game buttons are easy to hit while scrolling a phone.
+        showToast(`${courtLabel(cId)} 경기를 ${hadActiveGame ? '종료' : '시작'}했습니다.`, true);
     }
 }
 
@@ -199,15 +202,15 @@ function renderTransferPlayers(match) {
     return `${renderTeam(match.slice(0, 2), 'A팀')}<span class="transfer-versus" aria-hidden="true">VS</span>${renderTeam(match.slice(2), 'B팀')}`;
 }
 
-function openTransferNext(cId) {
+function openTransferNext(cId, preferredTargetId = null) {
     const source = courts.find(c => c.id === cId);
     if(!source || source.next.length === 0) return showToast("이동할 다음 대기 선수가 없습니다.");
     const targets = getTransferTargets(source);
     if(targets.length === 0) return showToast("변경할 다른 코트가 없습니다.");
     const fromStaging = isWaitingCourt(source);
-    const defaultTarget = fromStaging
+    const defaultTarget = targets.find(court => court.id === preferredTargetId) ?? (fromStaging
         ? targets.find(court => !court.active.length && !court.next.length) ?? targets.find(court => !court.next.length) ?? targets[0]
-        : targets[0];
+        : targets[0]);
     transferSourceCourtId = cId;
     document.getElementById('transferTitle').innerText = fromStaging ? '코트 배정' : '코트 변경';
     document.getElementById('transferDestinationLabel').innerText = fromStaging ? '배정할 코트' : '변경할 코트';

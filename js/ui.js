@@ -3,7 +3,9 @@
 let headerActionsOpen = false;
 let courtDetailId = null;
 let confirmTrigger = null;
+let toastTimer = null;
 const reserveTypeNames = {A:'자율', M:'남복', F:'여복', X:'혼복'};
+const compactCourtsQuery = '(max-width: 600px), (max-height: 500px) and (max-width: 950px) and (pointer: coarse)';
 
 function closeHeaderActions(restoreFocus = false) {
     const wasOpen = headerActionsOpen;
@@ -167,10 +169,17 @@ function updateUndoButton() {
     button.setAttribute('aria-label', button.title);
 }
 
-function showToast(msg) {
+function showToast(msg, undoable = false) {
     const t = document.getElementById("toast"); t.innerText = msg;
+    if(undoable) t.insertAdjacentHTML('beforeend', '<button type="button" class="toast-undo" onclick="hideToast(); undoLastAction()">되돌리기</button>');
     t.className = document.getElementById('membersModal').style.display === 'flex' ? 'show members-open' : 'show';
-    setTimeout(() => { t.className = t.className.replace("show", ""); }, 3000);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, undoable ? 6000 : 3000);
+}
+
+function hideToast() {
+    const t = document.getElementById("toast");
+    t.className = t.className.replace("show", "");
 }
 
 function toggleWaitingRoom() {
@@ -387,13 +396,24 @@ function assignSelectedStagingCourt() {
     if(selectedStagingCourtId != null) openTransferNext(selectedStagingCourtId);
 }
 
+function hasStagedMatch() {
+    return courts.some(court => isWaitingCourt(court) && court.next.length > 0);
+}
+
+function assignStagingToCourt(targetId) {
+    const staged = getCourtsInDisplayOrder().filter(court => isWaitingCourt(court) && court.next.length);
+    const source = staged.find(court => court.id === selectedStagingCourtId) ?? staged[0];
+    if(source) openTransferNext(source.id, targetId);
+    else focusStagingPanel();
+}
+
 function focusStagingAssignment() {
     const assign = document.getElementById('stagingAssign');
     (assign.disabled ? document.getElementById('stagingAutoMatch') : assign).focus({preventScroll:true});
 }
 
 function usesCompactMobileCourts() {
-    return window.matchMedia('(max-width: 600px), (max-height: 500px) and (max-width: 950px) and (pointer: coarse)').matches;
+    return window.matchMedia(compactCourtsQuery).matches;
 }
 
 function fitCourtGrid() {
@@ -465,6 +485,8 @@ function renderRegularCourt(c, detail = false) {
     const stateLabel = hasActive ? '경기 중' : !hasNext ? '비어 있음' : blockers.length ? '다른 코트 종료 대기' : '시작 가능';
     const stateColor = hasActive ? '#2563eb' : blockers.length ? '#d97706' : hasNext ? '#16a34a' : '#94a3b8';
     const waitNote = blockers.length ? escapeHTML(describeCourtStartBlockers(blockers)) : '';
+    // Phones cannot show the staging list beside every court, so assign from the court itself.
+    const canAssignHere = !hasNext && usesCompactMobileCourts() && hasStagedMatch();
 
     const activeHTML = hasActive ? renderMatchTeams(c, 'active') : `<div class="empty-state"><span class="empty-state-content">${renderUIIcon('shuttle')}<span>${hasNext ? '예약 선수 입장 대기' : '선수를 배정해 주세요'}</span></span></div>`;
 
@@ -479,7 +501,7 @@ function renderRegularCourt(c, detail = false) {
 
     return `
     <div id="${prefix}court-card-${c.id}" class="court-card" data-court-id="${c.id}">
-        ${detail ? '' : renderCourtSummary(c, title, stateLabel, stateColor, waitNote, mainBtnHTML)}
+        ${detail ? '' : renderCourtSummary(c, title, stateLabel, stateColor, waitNote, mainBtnHTML, canAssignHere)}
         <div class="cc-header">
             <div class="court-heading"${orderKeys ? ` id="court-heading-${c.id}" role="group" aria-label="${title}" tabindex="0" ${orderKeys}` : ''}>
                 <span class="court-title">${title}</span>
@@ -500,7 +522,7 @@ function renderRegularCourt(c, detail = false) {
                 ${hasNext ? `<div class="next-actions">
                     <button id="${prefix}transfer-next-${c.id}" type="button" class="next-icon-button" onclick="openTransferNext(${c.id})" aria-label="${title} 코트 변경" title="코트 변경">${renderUIIcon('swap')}</button>
                     <button type="button" class="next-icon-button court-dismiss" onclick="confirmCancelNext(${c.id})" aria-label="${title} 예약 취소" title="예약 취소" aria-haspopup="dialog" aria-controls="confirmModal">${renderUIIcon('close')}</button>
-                </div>` : `<button id="${prefix}staging-link-${c.id}" type="button" class="btn-text staging-link" onclick="focusStagingPanel()" aria-controls="stagingPanel">대기 코트에서 편성${renderUIIcon('chevron-right')}</button>`}
+                </div>` : `<button id="${prefix}staging-link-${c.id}" type="button" class="btn-text staging-link" onclick="${canAssignHere ? `assignStagingToCourt(${c.id})` : 'focusStagingPanel()'}" aria-controls="${canAssignHere ? 'transferModal' : 'stagingPanel'}">${canAssignHere ? '대기 팀 배정' : '대기 코트에서 편성'}${renderUIIcon('chevron-right')}</button>`}
             </div>
             ${nextHTML}
         </div>
@@ -524,7 +546,8 @@ function renderCourtSummaryTeams(match) {
     return `<span class="court-summary-roster">${team(match.slice(0, 2), 'A')}${match.length > 2 ? `<span class="court-summary-versus" aria-hidden="true">VS</span>${team(match.slice(2), 'B')}` : ''}</span>`;
 }
 
-function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, mainBtnHTML) {
+function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, mainBtnHTML, canAssignHere) {
+    const assignBtnHTML = canAssignHere ? `<button type="button" class="btn btn-outline" onclick="assignStagingToCourt(${court.id})" aria-label="${title}에 대기 팀 배정" aria-haspopup="dialog" aria-controls="transferModal">${court.active.length ? '다음 팀 배정' : '대기 팀 배정'}</button>` : '';
     const running = court.active.length && court.startTime;
     const descriptions = [`summary-state-${court.id}`];
     if(court.active.length) descriptions.push(`summary-active-${court.id}`);
@@ -545,7 +568,7 @@ function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, main
                 ${renderCourtSummaryTeams(court.next)}</span>` : ''}
         </button>
         <div class="court-summary-controls" role="group" aria-label="${title}">
-            ${mainBtnHTML || `<button type="button" class="btn btn-outline" onclick="focusStagingPanel()" aria-label="${title} 대기 코트에서 편성" aria-controls="stagingPanel">대기 코트에서 편성</button>`}
+            ${assignBtnHTML + mainBtnHTML || `<button type="button" class="btn btn-outline" onclick="focusStagingPanel()" aria-label="${title} 대기 코트에서 편성" aria-controls="stagingPanel">대기 코트에서 편성</button>`}
         </div>
     </div>`;
 }

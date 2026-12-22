@@ -6,15 +6,15 @@ const { runApp, html } = require('./helpers/app-runtime');
 const player = (id, extra = {}) => ({id,name:`선수${id}`,gender:'M',tier:3,games:0,lastTime:0,status:'waiting',waitingSince:id*100,...extra});
 const court = (id, extra = {}) => ({id,type:'A',active:[],next:[],startTime:null,...extra});
 const roster = count => Array.from({length:count},(_,i)=>player(i+1));
-function runtime(players=[], courts=[court(1)], saved=null) {
+function runtime(players=[], courts=[court(1)], saved=null, phone=false) {
     const storage = new Map(saved || [['bm_state_v14',JSON.stringify({current:{players,courts,history:[],members:[]},previous:null})]]);
     const elements = new Map();
-    const element = () => ({value:'',innerText:'',innerHTML:'',style:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},addEventListener(){},focus(){},click(){}});
+    const element = () => ({value:'',innerText:'',innerHTML:'',insertAdjacentHTML(position,markup){this.innerHTML+=markup;},style:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},addEventListener(){},focus(){},click(){}});
     class Clock extends Date { static now(){return 10000000;} }
     const math = Object.create(Math); math.random=()=>0;
     const context = vm.createContext({console,Blob,URL,Date:Clock,Math:math,navigator:{},
         document:{getElementById(id){if(!elements.has(id)) elements.set(id,element());return elements.get(id);},createElement:element,addEventListener(){}},
-        window:{navigator:{},matchMedia:()=>({matches:false}),addEventListener(){}},
+        window:{navigator:{},matchMedia:()=>({matches:phone}),addEventListener(){}},
         localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
         setTimeout(){},clearTimeout(){},setInterval(){}});
     runApp(context);
@@ -487,4 +487,43 @@ test('대기 코트에서 편성한 혼복 팀은 재접속과 다음 경기 승
     assert.deepEqual(reloaded.json('courts[0].active.map(p => p.id)'), [5, 6, 7, 8]);
     reloaded.run('openSwap(1, "active", 0); changeCourtTeam(2, 7)');
     assert.deepEqual(reloaded.json('courts[0].active.map(p => p.id)'), [7, 6, 5, 8]);
+});
+
+test('휴대폰에서는 예약이 없는 코트에서 선택한 대기 팀을 바로 배정한다', () => {
+    const list = roster(12);
+    const courts = [
+        court(1, {active:list.slice(0, 4), startTime:1000}), court(2),
+        court(3, {isWaiting:true, next:list.slice(4, 8)}),
+        court(4, {isWaiting:true, next:list.slice(8)})
+    ];
+    const tablet = runtime(list, courts);
+    assert.doesNotMatch(tablet.elements.get('courtGrid').innerHTML, /assignStagingToCourt/);
+
+    const app = runtime(list, courts, null, true);
+    const grid = app.elements.get('courtGrid');
+    assert.match(grid.innerHTML, /onclick="assignStagingToCourt\(1\)"[^>]*>다음 팀 배정</);
+    assert.match(grid.innerHTML, /onclick="assignStagingToCourt\(2\)"[^>]*>대기 팀 배정</);
+
+    app.run('toggleStagingCourtSelection(4); assignStagingToCourt(1)');
+    assert.equal(app.elements.get('transferCourtSelect').value, '1');
+    app.run('confirmTransferNext()');
+    assert.deepEqual(app.json('courts[0].next.map(p => p.id)'), [9, 10, 11, 12]);
+    assert.equal(app.run('courts[0].startTime'), 1000);
+    assert.doesNotMatch(grid.innerHTML, /assignStagingToCourt\(1\)/);
+});
+
+test('휴대폰에서는 경기 종료 안내에서 바로 되돌릴 수 있고 태블릿 안내는 바뀌지 않는다', () => {
+    const list = roster(4);
+    const courts = [court(1, {active:list, startTime:1000})];
+    const tablet = runtime(list, courts);
+    tablet.run('completeGame(1)');
+    assert.equal(tablet.context.document.getElementById('toast').innerText, '');
+
+    const app = runtime(list, courts, null, true);
+    const before = app.run('serializeState()');
+    app.run('completeGame(1)');
+    assert.equal(app.elements.get('toast').innerText, '1번 코트 경기를 종료했습니다.');
+    assert.match(app.elements.get('toast').innerHTML, /class="toast-undo"[^>]*undoLastAction\(\)/);
+    app.run('undoLastAction(); executeConfirm()');
+    assert.equal(app.run('serializeState()'), before);
 });
