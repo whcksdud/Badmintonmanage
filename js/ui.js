@@ -552,7 +552,7 @@ function renderCourtSummaryTeams(match) {
 
 function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, mainBtnHTML, canAssignHere) {
     const assignButton = (classes, label) => `<button type="button" class="${classes}" onclick="assignStagingToCourt(${court.id})" aria-label="${title}에 대기 팀 배정" aria-haspopup="dialog" aria-controls="transferModal">${label}</button>`;
-    // Phones list one court per line, so the number alone names it and an empty court shows no button until a team is ready.
+    // Phones stack the courts in one list, and an empty court shows no button until a team is ready.
     const list = usesCompactMobileCourts();
     const mainAction = mainBtnHTML || (canAssignHere ? assignButton('btn btn-outline', '배정') : list ? ''
         : `<button type="button" class="btn btn-outline" onclick="focusStagingPanel()" aria-label="${title} 대기 코트에서 편성" aria-controls="stagingPanel">대기 코트에서 편성</button>`);
@@ -565,7 +565,7 @@ function renderCourtSummary(court, title, stateLabel, stateColor, waitNote, main
             aria-label="${title} 상세" aria-describedby="${descriptions.join(' ')}" aria-haspopup="dialog" aria-controls="courtDetailModal"
             onclick="openCourtDetail(${court.id})" ${renderCourtOrderKeys(court.id)}>
             <span class="court-summary-heading">
-                <span class="court-summary-title"><strong>${list ? courtNumber(court.id) : title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
+                <span class="court-summary-title"><strong>${list ? `<small>코트</small> ${courtNumber(court.id)}` : title}</strong><span class="status-dot" style="background:${stateColor}" aria-hidden="true"></span></span>
                 <span id="summary-state-${court.id}" class="court-summary-state"><span class="court-summary-state-label">${stateLabel}</span><span id="summary-timer-${court.id}" class="timer-badge" style="display:${running ? 'inline-flex' : 'none'}">${running ? formatElapsedTime(court.startTime) : ''}</span></span>
             </span>
             ${court.active.length ? `<span id="summary-active-${court.id}" class="court-summary-players">${renderCourtSummaryTeams(court.active)}</span>` : ''}
